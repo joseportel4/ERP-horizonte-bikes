@@ -114,3 +114,7 @@ O sistema opera com 4 perfis (`RN-AUTH-02`):
   - Rodar testes: `.\.venv\Scripts\pytest.exe`
   - Instalar dependências: `.\.venv\Scripts\pip.exe install -r requirements.txt`
 - **Manutenção documental:** sempre que uma regra de negócio for alterada ou refinada, atualize `docs/regras_de_negocio.md` e reflita o impacto aqui se afetar invariantes globais.
+
+## 7. Interface e Design
+- Para qualquer criação ou alteração de UI, siga obrigatoriamente as diretrizes da skill `anti-ai-design` (`.agents/skills/anti-ai-design/SKILL.md`).
+- Sempre proponha a paleta e a estrutura visual antes de gerar o código da tela.
