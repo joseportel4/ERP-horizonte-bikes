@@ -9,6 +9,10 @@ class PermissaoNegadaError(ErroDominio):
     """Lançada quando o perfil do usuário não possui autorização para a operação."""
 
 
+class UsuarioNaoCadastradoError(ErroDominio):
+    """Lançada quando uma conta Google autenticada não possui vínculo cadastrado no sistema."""
+
+
 class UsuarioInativoError(ErroDominio):
     """Lançada quando uma conta desativada tenta autenticar ou executar ações."""
 

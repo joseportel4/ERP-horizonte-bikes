@@ -43,4 +43,9 @@ INSERT INTO servicos (codigo, nome, descricao, preco_base, tempo_estimado_min) V
     ('SRV-MON-001', 'Montagem de Bicicleta na Caixa', 'Montagem técnica completa, aperto com torquímetro e revisão de entrega.', 140.00, 90)
 ON CONFLICT (codigo) DO NOTHING;
 
+-- 4. Exemplo para criação manual do primeiro ADMIN em um banco recém-criado:
+-- INSERT INTO usuarios (nome, email, perfil, ativo)
+-- VALUES ('Administrador Inicial', 'seu-email@gmail.com', 'ADMIN', TRUE)
+-- ON CONFLICT (email) DO NOTHING;
+
 COMMIT;

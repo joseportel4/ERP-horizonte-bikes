@@ -6,11 +6,12 @@ from typing import Optional
 
 import streamlit as st
 
-from src.config.auth import carregar_politica_auth, extrair_dados_google_st_user
+from src.config.auth import extrair_dados_google_st_user
 from src.config.database import get_session_factory
 from src.models.base import PerfilUsuario
 from src.models.cadastros import Usuario
 from src.repositories.usuario_repository import UsuarioRepository
+from src.services.exceptions import UsuarioInativoError, UsuarioNaoCadastradoError
 from src.services.usuario_service import UsuarioService
 
 CHAVE_USUARIO_SYNC_ID = "_hb_usuario_sync_id"
@@ -41,8 +42,9 @@ def oauth_google_configurado() -> bool:
 def sincronizar_usuario_logado() -> Optional[Usuario]:
     """
     Se st.user estiver autenticado via Google OIDC:
-    - Na primeira execução da sessão, registra/atualiza o login no PostgreSQL.
-    - Nos reruns seguintes da mesma sessão, recarrega o registro atualizado por ID.
+    - Valida se o e-mail/sub já possui cadastro ativo na tabela `usuarios`.
+    - Levanta UsuarioNaoCadastradoError se a conta Google não tiver registro vinculado.
+    - Levanta UsuarioInativoError se a conta estiver desativada.
     """
     dados_google = extrair_dados_google_st_user(st.user)
     if dados_google is None:
@@ -60,22 +62,21 @@ def sincronizar_usuario_logado() -> Optional[Usuario]:
         if ja_sincronizado:
             uid = uuid.UUID(str(st.session_state[CHAVE_USUARIO_SYNC_ID]))
             usuario = UsuarioRepository().buscar_por_id(session, uid)
-            if usuario is not None:
-                if not usuario.ativo:
-                    from src.services.exceptions import UsuarioInativoError
+            if usuario is None:
+                st.session_state.pop(CHAVE_USUARIO_SYNC_ID, None)
+                st.session_state.pop(CHAVE_USUARIO_SYNC_EMAIL, None)
+                raise UsuarioNaoCadastradoError(
+                    f"A conta '{dados_google.email}' não está vinculada a nenhum registro no sistema. "
+                    "Solicite a liberação de acesso à gestão."
+                )
+            if not usuario.ativo:
+                raise UsuarioInativoError(
+                    f"A conta '{usuario.email}' encontra-se inativa no sistema. "
+                    "Solicite a regularização de acesso à gestão."
+                )
+            return usuario
 
-                    raise UsuarioInativoError(
-                        f"Acesso bloqueado: a conta '{usuario.email}' está desativada."
-                    )
-                return usuario
-
-        politica = carregar_politica_auth()
-        usuario = UsuarioService().autenticar_ou_registrar_google(
-            session,
-            dados_google,
-            emails_admin_configurados=politica.emails_admin,
-            perfil_padrao_novos=politica.perfil_padrao_novos,
-        )
+        usuario = UsuarioService().autenticar_google(session, dados_google)
         st.session_state[CHAVE_USUARIO_SYNC_ID] = str(usuario.id)
         st.session_state[CHAVE_USUARIO_SYNC_EMAIL] = usuario.email
         return usuario

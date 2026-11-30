@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import uuid
-from typing import Iterable, Optional
+from typing import Optional
 
 from sqlalchemy.orm import Session
 
@@ -19,36 +19,30 @@ from src.services.exceptions import (
     EntidadeNaoEncontradaError,
     RegraNegocioError,
     UsuarioInativoError,
+    UsuarioNaoCadastradoError,
 )
 from src.services.rbac import AcaoPermissao, exigir_permissao
 
 
 class UsuarioService:
-    """Regras de autenticação Google, bootstrap de administrador e governança de perfis."""
+    """Regras de autenticação Google restrita a contas cadastradas e governança de perfis."""
 
     def __init__(self, repo: Optional[UsuarioRepository] = None) -> None:
         self.repo = repo or UsuarioRepository()
 
-    def autenticar_ou_registrar_google(
+    def autenticar_google(
         self,
         session: Session,
         dados: DadosLoginGoogle,
-        *,
-        emails_admin_configurados: Optional[Iterable[str]] = None,
-        perfil_padrao_novos: PerfilUsuario = PerfilUsuario.ADMIN,
     ) -> Usuario:
         """
         RN-AUTH-01 / RN-AUTH-02:
-        - Se o usuário já existe (por google_sub ou email), valida se está ativo e atualiza dados OIDC.
-        - Se a tabela estiver vazia (1º login do sistema), promove automaticamente a ADMIN.
-        - Se o e-mail constar em emails_admin_configurados, atribui ADMIN.
-        - Caso contrário, aplica perfil_padrao_novos (padrão ADMIN no ambiente acadêmico para
-          permitir avaliação completa pelo professor via login Google sem bloqueio).
+        - Permite acesso exclusivamente a contas já cadastradas na tabela `usuarios`
+          (seja diretamente via banco de dados ou pelo módulo de Gestão de Usuários).
+        - Bloqueia contas desconhecidas sem criar registros automáticos.
+        - Bloqueia contas inativas (`ativo = FALSE`).
+        - No 1º login de uma conta pré-cadastrada, vincula `google_sub` e atualiza `ultimo_login_em`.
         """
-        admins_cfg = {
-            e.strip().lower() for e in (emails_admin_configurados or []) if e.strip()
-        }
-
         with transacao_atomica(session):
             usuario = None
             if dados.google_sub:
@@ -56,36 +50,26 @@ class UsuarioService:
             if usuario is None:
                 usuario = self.repo.buscar_por_email(session, dados.email)
 
-            if usuario is not None:
-                if not usuario.ativo:
-                    raise UsuarioInativoError(
-                        f"Acesso bloqueado: a conta '{usuario.email}' está desativada."
-                    )
-                if dados.google_sub and not usuario.google_sub:
-                    usuario.google_sub = dados.google_sub
-                if dados.avatar_url:
-                    usuario.avatar_url = dados.avatar_url
-                if dados.nome and usuario.nome == "Usuário Google":
-                    usuario.nome = dados.nome
-                usuario.ultimo_login_em = utc_now()
-                return self.repo.salvar(session, usuario)
+            if usuario is None:
+                raise UsuarioNaoCadastradoError(
+                    f"A conta '{dados.email}' não está vinculada a nenhum registro no sistema. "
+                    "Solicite a liberação de acesso à gestão."
+                )
 
-            total_existente = self.repo.contar_usuarios(session)
-            if total_existente == 0 or dados.email in admins_cfg:
-                perfil_inicial = PerfilUsuario.ADMIN
-            else:
-                perfil_inicial = perfil_padrao_novos
+            if not usuario.ativo:
+                raise UsuarioInativoError(
+                    f"A conta '{usuario.email}' encontra-se inativa no sistema. "
+                    "Solicite a regularização de acesso à gestão."
+                )
 
-            novo_usuario = Usuario(
-                nome=dados.nome,
-                email=dados.email,
-                google_sub=dados.google_sub,
-                avatar_url=dados.avatar_url,
-                perfil=perfil_inicial.value,
-                ativo=True,
-                ultimo_login_em=utc_now(),
-            )
-            return self.repo.salvar(session, novo_usuario)
+            if dados.google_sub and not usuario.google_sub:
+                usuario.google_sub = dados.google_sub
+            if dados.avatar_url:
+                usuario.avatar_url = dados.avatar_url
+            if dados.nome and usuario.nome == "Usuário Google":
+                usuario.nome = dados.nome
+            usuario.ultimo_login_em = utc_now()
+            return self.repo.salvar(session, usuario)
 
     def pre_cadastrar_colaborador(
         self,

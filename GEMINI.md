@@ -99,7 +99,7 @@ Qualquer código gerado ou alterado **deve** preservar estas regras:
 
 O sistema opera com 4 perfis (`RN-AUTH-02`):
 
-- **`ADMIN` (Estratégico / Governança):** acesso total a todos os módulos + BI + **único perfil autorizado a gerenciar usuários e perfis**. *(Atenção: garanta que o acesso de avaliação do professor via login Google funcione sem bloqueio).*
+- **`ADMIN` (Estratégico / Governança):** acesso total a todos os módulos + BI + **único perfil autorizado a gerenciar usuários e perfis**. *(Atenção: contas Google não pré-cadastradas em `usuarios` são bloqueadas no login; para avaliação do professor, pré-cadastre o e-mail Google/institucional dele na Gestão de Usuários ou via banco).*
 - **`GERENTE` (Tático / Back-office):** Compras, Gestão de Estoque (produtos, preços, custos e ajustes manuais), Financeiro completo (Contas a Pagar/Receber, despesas avulsas `MANUAL`, Fluxo de Caixa), BI, estornos e descontos especiais (até 30%). Não gerencia usuários.
 - **`ATENDENTE` (Operacional / Balcão):** Clientes e Bicicletas, Vendas (desconto até 10%), abertura e entrega/faturamento (`ENTREGUE`) de OS, consulta de estoque/preço de venda *(sem ver preço de custo)*. **Não acessa telas de Compras, Financeiro ou BI** (alimenta o Financeiro automaticamente nos bastidores ao faturar Venda/OS).
 - **`MECANICO` (Operacional / Bancada):** Diagnóstico, inclusão de peças/serviços e execução técnica de OS até o status `PRONTA`, requisição de insumos fechados para a bancada (`CONSUMO_OFICINA`), cadastro de Bicicletas e consulta técnica de estoque. **Segregação de função:** mecânico nunca realiza a entrega financeira (`ENTREGUE`) nem acessa Vendas, Compras, Financeiro ou BI.

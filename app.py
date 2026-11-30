@@ -3,7 +3,7 @@ from __future__ import annotations
 import streamlit as st
 
 from src.models.base import PerfilUsuario
-from src.services.exceptions import UsuarioInativoError
+from src.services.exceptions import UsuarioInativoError, UsuarioNaoCadastradoError
 from src.services.rbac import ModuloSistema, pode_acessar_modulo
 from src.ui.session import (
     CHAVE_PERFIL_SIMULADO,
@@ -56,6 +56,33 @@ def render_tela_login() -> None:
         )
 
 
+def render_tela_bloqueio_acesso(titulo: str, mensagem: str, email_autenticado: str) -> None:
+    st.markdown(
+        "<style>[data-testid='stSidebar'] { display: none; }</style>",
+        unsafe_allow_html=True,
+    )
+    _col_esq, col_centro, _col_dir = st.columns([1.2, 1.6, 1.2])
+    with col_centro:
+        st.write("")
+        st.write("")
+        st.markdown(
+            f'<div class="hb-page-header">'
+            f'<p class="hb-brand-title">HORIZONTE BIKES</p>'
+            f'<h1 class="hb-page-title" style="margin-top:0.35rem;">{titulo}</h1>'
+            f'<p class="hb-page-subtitle">Conta autenticada: <span class="hb-mono">{email_autenticado}</span></p>'
+            f"</div>",
+            unsafe_allow_html=True,
+        )
+        st.markdown(
+            f'<div class="hb-empty-state" style="margin-bottom:1.25rem;">'
+            f'<p class="hb-empty-detail">{mensagem}</p>'
+            f"</div>",
+            unsafe_allow_html=True,
+        )
+        if st.button("Sair e usar outra conta", type="primary", use_container_width=True):
+            st.logout()
+
+
 def construir_navegacao(usuario_efetivo) -> st.StreamlitPage:
     grupos: dict[str, list[st.StreamlitPage]] = {}
 
@@ -95,12 +122,28 @@ def main() -> None:
         render_tela_login()
         return
 
+    email_sessao = str(st.user.get("email") or "não identificado")
     try:
         usuario_real = sincronizar_usuario_logado()
-    except UsuarioInativoError as exc:
-        st.error(str(exc))
-        if st.button("Encerrar sessão", type="secondary"):
-            st.logout()
+    except UsuarioNaoCadastradoError:
+        render_tela_bloqueio_acesso(
+            titulo="Acesso não autorizado",
+            mensagem=(
+                "Esta conta Google não está vinculada a nenhum registro no sistema. "
+                "Solicite a liberação de acesso à gestão."
+            ),
+            email_autenticado=email_sessao,
+        )
+        return
+    except UsuarioInativoError:
+        render_tela_bloqueio_acesso(
+            titulo="Conta inativa",
+            mensagem=(
+                "Esta conta encontra-se inativa no sistema. "
+                "Solicite a regularização de acesso à gestão."
+            ),
+            email_autenticado=email_sessao,
+        )
         return
     except Exception as exc:
         st.error(f"Falha ao sincronizar sessão com o banco de dados: {exc}")

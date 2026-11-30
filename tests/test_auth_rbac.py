@@ -5,7 +5,8 @@ from sqlalchemy import create_engine, event
 from sqlalchemy.orm import Session, sessionmaker
 
 from src.config.auth import extrair_dados_google_st_user
-from src.models import Base, PerfilUsuario
+from src.models import Base, PerfilUsuario, Usuario
+from src.repositories.usuario_repository import UsuarioRepository
 from src.schemas.usuario import (
     DadosLoginGoogle,
     UsuarioAlterarStatus,
@@ -16,6 +17,7 @@ from src.services.exceptions import (
     PermissaoNegadaError,
     RegraNegocioError,
     UsuarioInativoError,
+    UsuarioNaoCadastradoError,
 )
 from src.services.rbac import (
     AcaoPermissao,
@@ -43,34 +45,64 @@ def db_session() -> Session:
         yield session
 
 
-def test_bootstrap_primeiro_usuario_sempre_nasce_admin(db_session: Session) -> None:
-    svc = UsuarioService()
-    primeiro = svc.autenticar_ou_registrar_google(
-        db_session,
-        DadosLoginGoogle(
-            nome="Dono Horizonte",
-            email="dono@horizontebikes.com",
-            google_sub="sub-001",
-        ),
-        perfil_padrao_novos=PerfilUsuario.ATENDENTE,
+def _inserir_admin_direto_no_banco(
+    session: Session, email: str = "admin@hb.com"
+) -> Usuario:
+    admin = Usuario(
+        nome="Admin Horizonte",
+        email=email,
+        perfil=PerfilUsuario.ADMIN.value,
+        ativo=True,
     )
-    assert primeiro.perfil == PerfilUsuario.ADMIN.value
-    assert primeiro.ativo is True
-    assert primeiro.ultimo_login_em is not None
+    session.add(admin)
+    session.commit()
+    return admin
 
 
-def test_pre_cadastro_colaborador_vincula_sub_no_primeiro_login(
+def test_conta_nova_nao_vinculada_eh_bloqueada_sem_criar_registro(
     db_session: Session,
 ) -> None:
     svc = UsuarioService()
-    admin = svc.autenticar_ou_registrar_google(
+    repo = UsuarioRepository()
+
+    # Mesmo com o banco vazio, conta não criada previamente é bloqueada
+    with pytest.raises(UsuarioNaoCadastradoError) as exc_info:
+        svc.autenticar_google(
+            db_session,
+            DadosLoginGoogle(
+                nome="Visitante Externo",
+                email="visitante@gmail.com",
+                google_sub="sub-visitante",
+            ),
+        )
+
+    assert "visitante@gmail.com" in str(exc_info.value)
+    assert "não está vinculada" in str(exc_info.value)
+    assert repo.contar_usuarios(db_session) == 0
+
+
+def test_conta_criada_no_banco_e_pre_cadastrada_vinculam_sub_no_login(
+    db_session: Session,
+) -> None:
+    svc = UsuarioService()
+    admin_seed = _inserir_admin_direto_no_banco(db_session, "admin@hb.com")
+
+    admin_logado = svc.autenticar_google(
         db_session,
-        DadosLoginGoogle(nome="Admin", email="admin@hb.com", google_sub="sub-adm"),
+        DadosLoginGoogle(
+            nome="Admin Horizonte",
+            email="admin@hb.com",
+            google_sub="sub-adm",
+        ),
     )
+    assert admin_logado.id == admin_seed.id
+    assert admin_logado.perfil == PerfilUsuario.ADMIN.value
+    assert admin_logado.google_sub == "sub-adm"
+    assert admin_logado.ultimo_login_em is not None
 
     mecanico_pre = svc.pre_cadastrar_colaborador(
         db_session,
-        ator=admin,
+        ator=admin_logado,
         dados=UsuarioPreCadastro(
             nome="Pedro Oficina",
             email="pedro.mec@gmail.com",
@@ -78,9 +110,8 @@ def test_pre_cadastro_colaborador_vincula_sub_no_primeiro_login(
         ),
     )
     assert mecanico_pre.google_sub is None
-    assert mecanico_pre.perfil == PerfilUsuario.MECANICO.value
 
-    logado = svc.autenticar_ou_registrar_google(
+    logado = svc.autenticar_google(
         db_session,
         DadosLoginGoogle(
             nome="Pedro Silva",
@@ -88,19 +119,22 @@ def test_pre_cadastro_colaborador_vincula_sub_no_primeiro_login(
             google_sub="google-sub-pedro",
             avatar_url="https://lh3.googleusercontent.com/avatar",
         ),
-        perfil_padrao_novos=PerfilUsuario.ADMIN,
     )
     assert logado.id == mecanico_pre.id
     assert logado.perfil == PerfilUsuario.MECANICO.value
     assert logado.google_sub == "google-sub-pedro"
 
+    # Outra conta desconhecida continua bloqueada mesmo após existir ADMIN
+    with pytest.raises(UsuarioNaoCadastradoError):
+        svc.autenticar_google(
+            db_session,
+            DadosLoginGoogle(nome="Intruso", email="outro@gmail.com"),
+        )
+
 
 def test_protecao_ultimo_admin_e_bloqueio_de_inativo(db_session: Session) -> None:
     svc = UsuarioService()
-    admin = svc.autenticar_ou_registrar_google(
-        db_session,
-        DadosLoginGoogle(nome="Admin Único", email="admin@hb.com"),
-    )
+    admin = _inserir_admin_direto_no_banco(db_session, "admin@hb.com")
     atendente = svc.pre_cadastrar_colaborador(
         db_session,
         ator=admin,
@@ -111,7 +145,6 @@ def test_protecao_ultimo_admin_e_bloqueio_de_inativo(db_session: Session) -> Non
         ),
     )
 
-    # Não pode rebaixar o único ADMIN ativo
     with pytest.raises(RegraNegocioError):
         svc.alterar_perfil(
             db_session,
@@ -121,7 +154,6 @@ def test_protecao_ultimo_admin_e_bloqueio_de_inativo(db_session: Session) -> Non
             ),
         )
 
-    # Não pode desativar a própria conta
     with pytest.raises(RegraNegocioError):
         svc.alterar_status_ativo(
             db_session,
@@ -129,7 +161,6 @@ def test_protecao_ultimo_admin_e_bloqueio_de_inativo(db_session: Session) -> Non
             dados=UsuarioAlterarStatus(usuario_alvo_id=admin.id, ativo=False),
         )
 
-    # Gerente não pode gerenciar usuários
     gerente = svc.pre_cadastrar_colaborador(
         db_session,
         ator=admin,
@@ -148,14 +179,13 @@ def test_protecao_ultimo_admin_e_bloqueio_de_inativo(db_session: Session) -> Non
             ),
         )
 
-    # Inativar atendente bloqueia login futuro
     svc.alterar_status_ativo(
         db_session,
         ator=admin,
         dados=UsuarioAlterarStatus(usuario_alvo_id=atendente.id, ativo=False),
     )
     with pytest.raises(UsuarioInativoError):
-        svc.autenticar_ou_registrar_google(
+        svc.autenticar_google(
             db_session,
             DadosLoginGoogle(nome="Júlia Balcão", email="julia@hb.com"),
         )
@@ -163,9 +193,7 @@ def test_protecao_ultimo_admin_e_bloqueio_de_inativo(db_session: Session) -> Non
 
 def test_matriz_rbac_segregacao_de_funcoes(db_session: Session) -> None:
     svc = UsuarioService()
-    admin = svc.autenticar_ou_registrar_google(
-        db_session, DadosLoginGoogle(nome="Admin", email="adm@hb.com")
-    )
+    admin = _inserir_admin_direto_no_banco(db_session, "adm@hb.com")
     gerente = svc.pre_cadastrar_colaborador(
         db_session,
         admin,
@@ -186,7 +214,6 @@ def test_matriz_rbac_segregacao_de_funcoes(db_session: Session) -> None:
         ),
     )
 
-    # Gerente acessa Compras, Financeiro e BI, mas NÃO acessa Gestão de Usuários
     mods_gerente = set(modulos_visiveis(gerente))
     assert {
         ModuloSistema.COMPRAS,
@@ -195,7 +222,6 @@ def test_matriz_rbac_segregacao_de_funcoes(db_session: Session) -> None:
     }.issubset(mods_gerente)
     assert ModuloSistema.USUARIOS not in mods_gerente
 
-    # Atendente vende e entrega OS, mas NÃO vê custo, Compras, Financeiro nem BI
     mods_atendente = set(modulos_visiveis(atendente))
     assert ModuloSistema.VENDAS in mods_atendente
     assert ModuloSistema.COMPRAS not in mods_atendente
@@ -204,7 +230,6 @@ def test_matriz_rbac_segregacao_de_funcoes(db_session: Session) -> None:
     assert tem_permissao(atendente, AcaoPermissao.ABRIR_E_ENTREGAR_OS) is True
     assert tem_permissao(atendente, AcaoPermissao.VER_PRECO_CUSTO) is False
 
-    # Mecânico executa OS na bancada e requisita insumo, mas NÃO entrega OS nem vende
     assert tem_permissao(mecanico, AcaoPermissao.EXECUTAR_OS_BANCADA) is True
     assert tem_permissao(mecanico, AcaoPermissao.REQUISITAR_INSUMO_OFICINA) is True
     assert tem_permissao(mecanico, AcaoPermissao.ABRIR_E_ENTREGAR_OS) is False
