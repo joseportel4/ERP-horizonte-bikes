@@ -115,6 +115,10 @@ O sistema opera com 4 perfis (`RN-AUTH-02`):
   - Instalar dependências: `.\.venv\Scripts\pip.exe install -r requirements.txt`
 - **Manutenção documental:** sempre que uma regra de negócio for alterada ou refinada, atualize `docs/regras_de_negocio.md` e reflita o impacto aqui se afetar invariantes globais.
 
-## 7. Interface e Design
+## 7. Interface, Design e Padrões de UX Escalável
 - Para qualquer criação ou alteração de UI, siga obrigatoriamente as diretrizes da skill `anti-ai-design` (`.agents/skills/anti-ai-design/SKILL.md`).
 - Sempre proponha a paleta e a estrutura visual antes de gerar o código da tela.
+- **Listagens e Seleção de Registros (Padrão Obrigatório de Escalabilidade):**
+  - **Proibido** carregar tabelas inteiras (`SELECT *` sem limite) em `st.selectbox` abaixo de tabelas para editar, inativar ou detalhar registros.
+  - Todas as listagens de entidades e transações devem usar **paginação SQL real (`LIMIT / OFFSET` via `ResultadoPaginado` em `src/schemas/comum.py`)** combinada com **seleção direta de linha na própria tabela** (`render_tabela_selecionavel` e `render_controles_paginacao` em `src/ui/components/tabelas.py`, usando `on_select="rerun"` e `selection_mode="single-row"`), exibindo a barra de ações contextuais apenas para a linha clicada e formulários sob demanda em `st.dialog`.
+  - Em modais e telas operacionais que precisem vincular outra entidade (ex.: Cliente na Bike/Venda/OS, Fornecedor na Compra, Produto/Serviço nos itens), utilize vínculo contextual pré-fixado ou **busca filtrada no banco com `LIMIT 20`** (`buscar_*_rapido`).
