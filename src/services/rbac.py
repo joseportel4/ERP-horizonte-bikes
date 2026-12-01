@@ -1,11 +1,18 @@
 from __future__ import annotations
 
+from copy import copy
 from enum import StrEnum
 from typing import Iterable
 
+from sqlalchemy.orm import Session
+
 from src.models.base import PerfilUsuario
 from src.models.cadastros import Usuario
-from src.services.exceptions import PermissaoNegadaError, UsuarioInativoError
+from src.services.exceptions import (
+    EntidadeNaoEncontradaError,
+    PermissaoNegadaError,
+    UsuarioInativoError,
+)
 
 
 class ModuloSistema(StrEnum):
@@ -180,3 +187,27 @@ def exigir_perfis(usuario: Usuario, perfis_permitidos: Iterable[PerfilUsuario]) 
         raise PermissaoNegadaError(
             f"Ação restrita aos perfis [{nomes}]. Perfil atual: '{perfil.value}'."
         )
+
+
+def resolver_ator_autorizado(session: Session, ator: Usuario) -> tuple[Usuario, Usuario]:
+    """
+    Recarrega o usuário real no banco para garantir existência e status ativo.
+    Retorna (ator_real_db, ator_efetivo_para_rbac):
+    - Nunca permite escalação de privilégio: não-ADMIN usa sempre o perfil gravado no banco.
+    - Se o usuário real no banco é ADMIN e está simulando um perfil menor na sessão,
+      preserva o perfil simulado para respeitar as travas durante testes/demonstração.
+    """
+    ator_db = session.get(Usuario, ator.id)
+    if ator_db is None:
+        raise EntidadeNaoEncontradaError("Usuário autenticado não encontrado no banco.")
+    validar_usuario_ativo(ator_db)
+
+    if (
+        ator_db.perfil == PerfilUsuario.ADMIN.value
+        and ator.perfil != PerfilUsuario.ADMIN.value
+    ):
+        efetivo = copy(ator_db)
+        efetivo.perfil = ator.perfil
+        return ator_db, efetivo
+
+    return ator_db, ator_db
