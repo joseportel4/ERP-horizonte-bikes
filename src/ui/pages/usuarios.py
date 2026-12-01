@@ -172,4 +172,5 @@ def render() -> None:
             st.error(str(exc))
 
 
-render()
+if "_hb_usuario_real_atual" in st.session_state:
+    render()

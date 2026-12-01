@@ -86,4 +86,5 @@ def render() -> None:
     st.dataframe(df_modulos, use_container_width=True, hide_index=True)
 
 
-render()
+if "_hb_usuario_real_atual" in st.session_state:
+    render()
