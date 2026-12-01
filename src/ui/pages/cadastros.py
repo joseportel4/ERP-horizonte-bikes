@@ -38,9 +38,16 @@ from src.services.rbac import (
     pode_acessar_modulo,
     tem_permissao,
 )
+from src.ui.components.tabelas import (
+    obter_pagina_atual,
+    render_controles_paginacao,
+    render_tabela_selecionavel,
+)
 from src.ui.session import obter_contexto_sessao
 from src.ui.theme import cabecalho_pagina, estado_vazio, rotulo_secao
 from src.utils.formatadores import formatar_moeda_brl
+
+TAMANHO_PAGINA = 20
 
 
 def _extrair_mensagem_erro(exc: Exception) -> str:
@@ -64,12 +71,12 @@ def modal_cliente(ator: Usuario, cliente_atual: Optional[Cliente] = None) -> Non
     with c1:
         nome = st.text_input(
             "Nome completo / Razão social *",
-            value=cliente_atual.nome if edicao else "",
+            value=cliente_atual.nome if edicao and cliente_atual else "",
         )
     with c2:
         cpf_cnpj = st.text_input(
             "CPF ou CNPJ (opcional)",
-            value=(cliente_atual.cpf_cnpj or "") if edicao else "",
+            value=(cliente_atual.cpf_cnpj or "") if edicao and cliente_atual else "",
             placeholder="000.000.000-00",
         )
 
@@ -77,22 +84,22 @@ def modal_cliente(ator: Usuario, cliente_atual: Optional[Cliente] = None) -> Non
     with c3:
         telefone = st.text_input(
             "Telefone",
-            value=(cliente_atual.telefone or "") if edicao else "",
+            value=(cliente_atual.telefone or "") if edicao and cliente_atual else "",
             placeholder="(87) 99999-9999",
         )
     with c4:
         email = st.text_input(
             "E-mail",
-            value=(cliente_atual.email or "") if edicao else "",
+            value=(cliente_atual.email or "") if edicao and cliente_atual else "",
         )
 
     endereco = st.text_input(
         "Endereço",
-        value=(cliente_atual.endereco or "") if edicao else "",
+        value=(cliente_atual.endereco or "") if edicao and cliente_atual else "",
     )
     observacoes = st.text_area(
         "Observações",
-        value=(cliente_atual.observacoes or "") if edicao else "",
+        value=(cliente_atual.observacoes or "") if edicao and cliente_atual else "",
         height=72,
     )
 
@@ -125,29 +132,47 @@ def modal_cliente(ator: Usuario, cliente_atual: Optional[Cliente] = None) -> Non
 @st.dialog("Cadastro de Bicicleta", width="large")
 def modal_bicicleta(
     ator: Usuario,
-    clientes_ativos: list[Cliente],
-    cliente_pre_selecionado_id: Optional[uuid.UUID] = None,
+    cliente_fixo: Optional[Cliente] = None,
     bike_atual: Optional[BicicletaCliente] = None,
 ) -> None:
-    if not clientes_ativos:
-        st.warning("Cadastre ou ative ao menos um cliente antes de vincular uma bicicleta.")
-        return
-
     edicao = bike_atual is not None
-    mapa_clientes = {
-        f"{c.nome} ({c.cpf_cnpj or 'Sem doc.'})": c.id for c in clientes_ativos
-    }
-    chaves_cli = list(mapa_clientes.keys())
+    SessionLocal = get_session_factory()
+    svc = ClienteService()
 
-    alvo_cli_id = bike_atual.cliente_id if edicao and bike_atual else cliente_pre_selecionado_id
-    idx_padrao = 0
-    if alvo_cli_id is not None:
-        for idx, cid in enumerate(mapa_clientes.values()):
-            if cid == alvo_cli_id:
-                idx_padrao = idx
-                break
+    cliente_id_escolhido: Optional[uuid.UUID] = None
 
-    chave_cli = st.selectbox("Proprietário (Cliente) *", options=chaves_cli, index=idx_padrao)
+    if cliente_fixo is not None:
+        st.caption("PROPRIETÁRIO VINCULADO")
+        st.markdown(
+            f"**{cliente_fixo.nome}** · <span class='hb-mono'>{cliente_fixo.cpf_cnpj or 'Sem doc.'}</span>",
+            unsafe_allow_html=True,
+        )
+        cliente_id_escolhido = cliente_fixo.id
+    else:
+        termo_cli = st.text_input(
+            "Pesquisar proprietário (nome, CPF/CNPJ ou telefone)",
+            placeholder="Digite para filtrar clientes ativos (exibe até 20 resultados)...",
+            key="busca_modal_bike_cli",
+        )
+        with SessionLocal() as session:
+            opcoes_cli = svc.buscar_clientes_rapido(
+                session, ator, busca=termo_cli, limite=20
+            )
+
+        if not opcoes_cli:
+            st.warning(
+                "Nenhum cliente ativo encontrado para o termo informado. "
+                "Ajuste a pesquisa ou cadastre o cliente primeiro."
+            )
+            return
+
+        mapa_cli = {
+            f"{c.nome} ({c.cpf_cnpj or 'Sem doc.'})": c.id for c in opcoes_cli
+        }
+        chave_cli = st.selectbox(
+            "Selecionar proprietário *", options=list(mapa_cli.keys())
+        )
+        cliente_id_escolhido = mapa_cli[chave_cli]
 
     c1, c2 = st.columns(2)
     with c1:
@@ -194,7 +219,7 @@ def modal_bicicleta(
     ):
         try:
             dto = BicicletaWriteDTO(
-                cliente_id=mapa_clientes[chave_cli],
+                cliente_id=cliente_id_escolhido,
                 marca=marca,
                 modelo=modelo,
                 aro=aro,
@@ -202,8 +227,6 @@ def modal_bicicleta(
                 numero_serie=numero_serie,
                 observacoes=observacoes,
             )
-            SessionLocal = get_session_factory()
-            svc = ClienteService()
             with SessionLocal() as session:
                 if edicao and bike_atual is not None:
                     svc.atualizar_bicicleta(session, ator, bike_atual.id, dto)
@@ -254,27 +277,28 @@ def modal_categorias(ator: Usuario, categorias: list[CategoriaProduto]) -> None:
                 for c in categorias
             ]
         )
-        st.dataframe(df_cat, use_container_width=True, hide_index=True)
-
-        mapa_cat = {f"{c.nome} [{'Ativa' if c.ativo else 'Inativa'}]": c for c in categorias}
-        csel, cacao = st.columns([3, 1.5])
-        with csel:
-            chave = st.selectbox("Selecionar categoria", options=list(mapa_cat.keys()))
-        alvo = mapa_cat[chave]
-        with cacao:
-            st.write("")
-            st.write("")
-            txt_btn = "Inativar" if alvo.ativo else "Reativar"
-            if st.button(txt_btn, type="secondary", use_container_width=True):
-                try:
-                    SessionLocal = get_session_factory()
-                    with SessionLocal() as session:
-                        CatalogoService().alterar_status_categoria(
-                            session, ator, alvo.id, not alvo.ativo
-                        )
-                    st.rerun()
-                except ErroDominio as exc:
-                    st.error(str(exc))
+        idx_cat = render_tabela_selecionavel(
+            df_cat,
+            key="tbl_modal_categorias",
+            instrucao="Clique em uma categoria da lista para ativar ou inativar.",
+        )
+        if idx_cat is not None:
+            alvo = categorias[idx_cat]
+            c_info, c_acao = st.columns([3.5, 1.5])
+            with c_info:
+                st.markdown(f"Selecionada: **{alvo.nome}**")
+            with c_acao:
+                txt_btn = "Inativar" if alvo.ativo else "Reativar"
+                if st.button(txt_btn, type="secondary", use_container_width=True):
+                    try:
+                        SessionLocal = get_session_factory()
+                        with SessionLocal() as session:
+                            CatalogoService().alterar_status_categoria(
+                                session, ator, alvo.id, not alvo.ativo
+                            )
+                        st.rerun()
+                    except ErroDominio as exc:
+                        st.error(str(exc))
 
 
 @st.dialog("Item de Catálogo (Produto / Insumo)", width="large")
@@ -373,9 +397,7 @@ def modal_produto(
         use_container_width=True,
     ):
         try:
-            preco_decimal = (
-                None if eh_insumo else Decimal(f"{preco_num:.2f}")
-            )
+            preco_decimal = None if eh_insumo else Decimal(f"{preco_num:.2f}")
             dto = ProdutoWriteDTO(
                 categoria_id=mapa_cat[cat_nome],
                 sku=sku,
@@ -549,7 +571,7 @@ def modal_fornecedor(
 
 
 # =============================================================================
-# SEÇÕES DE CADA ABA
+# SEÇÕES DE CADA ABA (OPÇÃO A: SELEÇÃO DIRETA DE LINHA + PAGINAÇÃO SQL)
 # =============================================================================
 
 
@@ -568,13 +590,21 @@ def render_aba_clientes_bikes(ator: Usuario) -> None:
     with c_status:
         exibir_inativos = st.checkbox("Incluir inativos", value=False, key="inativos_cli")
 
+    chave_pag = "pag_clientes"
+    pagina = obter_pagina_atual(chave_pag, f"{busca}|{exibir_inativos}")
+
     SessionLocal = get_session_factory()
     svc = ClienteService()
     with SessionLocal() as session:
-        clientes = svc.listar_clientes(
-            session, ator, busca=busca, apenas_ativos=not exibir_inativos
+        res = svc.listar_clientes_paginado(
+            session,
+            ator,
+            busca=busca,
+            apenas_ativos=not exibir_inativos,
+            pagina=pagina,
+            tamanho_pagina=TAMANHO_PAGINA,
         )
-        clientes_ativos = svc.listar_clientes(session, ator, apenas_ativos=True)
+        existe_algum_ativo = len(svc.buscar_clientes_rapido(session, ator, limite=1)) > 0
 
     with c_btn_cli:
         if pode_gerenciar_cli:
@@ -586,11 +616,11 @@ def render_aba_clientes_bikes(ator: Usuario) -> None:
                 "Nova bicicleta",
                 type="secondary" if pode_gerenciar_cli else "primary",
                 use_container_width=True,
-                disabled=len(clientes_ativos) == 0,
+                disabled=not existe_algum_ativo,
             ):
-                modal_bicicleta(ator, clientes_ativos)
+                modal_bicicleta(ator)
 
-    if not clientes:
+    if not res.itens:
         estado_vazio(
             "Nenhum cliente encontrado",
             "Ajuste os filtros de busca ou cadastre o primeiro cliente.",
@@ -604,29 +634,39 @@ def render_aba_clientes_bikes(ator: Usuario) -> None:
                 "CPF / CNPJ": c.cpf_cnpj or "—",
                 "Telefone": c.telefone or "—",
                 "E-mail": c.email or "—",
-                "Bicicletas": sum(1 for b in c.bicicletas if b.ativo),
+                "Bikes Ativas": sum(1 for b in c.bicicletas if b.ativo),
                 "Status": "Ativo" if c.ativo else "Inativo",
             }
-            for c in clientes
+            for c in res.itens
         ]
     )
-    st.dataframe(df_cli, use_container_width=True, hide_index=True)
+    idx_cli = render_tabela_selecionavel(
+        df_cli,
+        key=f"tbl_clientes_p{res.pagina}",
+        instrucao="Clique em um cliente da tabela para ver suas bicicletas, editar ou alterar status.",
+    )
+    render_controles_paginacao(
+        chave_estado=chave_pag,
+        pagina_atual=res.pagina,
+        total_registros=res.total,
+        tamanho_pagina=res.tamanho_pagina,
+        inicio=res.inicio_intervalo,
+        fim=res.fim_intervalo,
+    )
 
-    rotulo_secao("Detalhes, Edição e Frota de Bicicletas por Cliente")
-    mapa_cli = {
-        f"{c.nome} ({c.cpf_cnpj or 'Sem doc.'}) — [{'Ativo' if c.ativo else 'Inativo'}]": c
-        for c in clientes
-    }
+    if idx_cli is None:
+        return
 
-    c_sel, c_edit_cli, c_toggle_cli, c_add_bike = st.columns([4, 1.5, 1.5, 1.8])
-    with c_sel:
-        chave_escolhida = st.selectbox(
-            "Cliente selecionado",
-            options=list(mapa_cli.keys()),
-            label_visibility="collapsed",
+    cliente_foco = res.itens[idx_cli]
+    rotulo_secao("Cliente selecionado e frota de bicicletas")
+
+    c_info, c_edit_cli, c_toggle_cli, c_add_bike = st.columns([4, 1.5, 1.5, 1.8])
+    with c_info:
+        st.caption("CLIENTE EM FOCO")
+        st.markdown(
+            f"**{cliente_foco.nome}** · <span class='hb-mono'>{cliente_foco.cpf_cnpj or 'Sem doc.'}</span>",
+            unsafe_allow_html=True,
         )
-    cliente_foco = mapa_cli[chave_escolhida]
-
     with c_edit_cli:
         if pode_gerenciar_cli:
             if st.button("Editar cliente", type="secondary", use_container_width=True):
@@ -651,13 +691,9 @@ def render_aba_clientes_bikes(ator: Usuario) -> None:
     with c_add_bike:
         if pode_cadastrar_bike and cliente_foco.ativo:
             if st.button(
-                "Vincular bike aqui", type="secondary", use_container_width=True
+                "Vincular bicicleta", type="primary", use_container_width=True
             ):
-                modal_bicicleta(
-                    ator,
-                    clientes_ativos,
-                    cliente_pre_selecionado_id=cliente_foco.id,
-                )
+                modal_bicicleta(ator, cliente_fixo=cliente_foco)
 
     bikes = sorted(
         cliente_foco.bicicletas,
@@ -684,36 +720,43 @@ def render_aba_clientes_bikes(ator: Usuario) -> None:
             for b in bikes
         ]
     )
-    st.dataframe(df_bikes, use_container_width=True, hide_index=True)
-
-    mapa_bikes = {
-        f"{b.marca} {b.modelo} ({b.cor or 'S/ cor'} · Série: {b.numero_serie or 'N/I'})": b
-        for b in bikes
-    }
-    cb_sel, cb_edit, cb_status = st.columns([4.5, 1.8, 1.8])
-    with cb_sel:
-        chave_bike = st.selectbox(
-            "Selecionar bicicleta para ação",
-            options=list(mapa_bikes.keys()),
-            label_visibility="collapsed",
-        )
-    bike_foco = mapa_bikes[chave_bike]
-    with cb_edit:
-        if pode_cadastrar_bike:
-            if st.button("Editar bicicleta", type="secondary", use_container_width=True):
-                modal_bicicleta(ator, clientes_ativos, bike_atual=bike_foco)
-    with cb_status:
-        if pode_gerenciar_cli:
-            txt_b = "Inativar bike" if bike_foco.ativo else "Reativar bike"
-            if st.button(txt_b, type="secondary", use_container_width=True):
-                try:
-                    with SessionLocal() as session:
-                        svc.alterar_status_bicicleta(
-                            session, ator, bike_foco.id, not bike_foco.ativo
-                        )
-                    st.rerun()
-                except ErroDominio as exc:
-                    st.error(str(exc))
+    idx_bike = render_tabela_selecionavel(
+        df_bikes,
+        key=f"tbl_bikes_{cliente_foco.id}",
+        instrucao="Clique em uma bicicleta da lista acima para editar dados técnicos ou alterar status.",
+    )
+    if idx_bike is not None:
+        bike_foco = bikes[idx_bike]
+        cb_info, cb_edit, cb_status = st.columns([4.5, 1.8, 1.8])
+        with cb_info:
+            st.caption("BICICLETA SELECIONADA")
+            st.markdown(
+                f"**{bike_foco.marca} {bike_foco.modelo}** · "
+                f"<span class='hb-mono'>{bike_foco.numero_serie or 'Sem série'}</span>",
+                unsafe_allow_html=True,
+            )
+        with cb_edit:
+            if pode_cadastrar_bike:
+                if st.button(
+                    "Editar bicicleta",
+                    type="primary" if not pode_gerenciar_cli else "secondary",
+                    use_container_width=True,
+                ):
+                    modal_bicicleta(
+                        ator, cliente_fixo=cliente_foco, bike_atual=bike_foco
+                    )
+        with cb_status:
+            if pode_gerenciar_cli:
+                txt_b = "Inativar bike" if bike_foco.ativo else "Reativar bike"
+                if st.button(txt_b, type="secondary", use_container_width=True):
+                    try:
+                        with SessionLocal() as session:
+                            svc.alterar_status_bicicleta(
+                                session, ator, bike_foco.id, not bike_foco.ativo
+                            )
+                        st.rerun()
+                    except ErroDominio as exc:
+                        st.error(str(exc))
 
 
 def render_aba_produtos(ator: Usuario) -> None:
@@ -737,7 +780,7 @@ def render_aba_produtos(ator: Usuario) -> None:
             label_visibility="collapsed",
         )
     with c_cat:
-        op_cat = {"Todas as categorias": None}
+        op_cat: dict[str, Optional[uuid.UUID]] = {"Todas as categorias": None}
         for c in todas_categorias:
             op_cat[c.nome] = c.id
         cat_escolhida = st.selectbox(
@@ -747,7 +790,7 @@ def render_aba_produtos(ator: Usuario) -> None:
             key="filtro_cat_prod",
         )
     with c_tipo:
-        op_tipo = {
+        op_tipo: dict[str, Optional[str]] = {
             "Todos os tipos": None,
             "Revenda / Peça": TipoItem.REVENDA.value,
             "Insumo Oficina": TipoItem.INSUMO_OFICINA.value,
@@ -769,17 +812,24 @@ def render_aba_produtos(ator: Usuario) -> None:
             if st.button("Categorias", type="secondary", use_container_width=True):
                 modal_categorias(ator, todas_categorias)
 
+    chave_pag = "pag_produtos"
+    pagina = obter_pagina_atual(
+        chave_pag, f"{busca}|{cat_escolhida}|{tipo_escolhido}|{exibir_inativos}"
+    )
+
     with SessionLocal() as session:
-        produtos = svc.listar_produtos_visao(
+        res = svc.listar_produtos_visao_paginado(
             session,
             ator,
             busca=busca,
             categoria_id=op_cat[cat_escolhida],
             tipo_item=op_tipo[tipo_escolhido],
             apenas_ativos=not exibir_inativos,
+            pagina=pagina,
+            tamanho_pagina=TAMANHO_PAGINA,
         )
 
-    if not produtos:
+    if not res.itens:
         estado_vazio(
             "Nenhum item encontrado no catálogo",
             "Ajuste os filtros selecionados ou cadastre um novo produto/insumo.",
@@ -787,7 +837,7 @@ def render_aba_produtos(ator: Usuario) -> None:
         return
 
     linhas = []
-    for p in produtos:
+    for p in res.itens:
         item_dict: dict[str, object] = {
             "SKU": p.sku,
             "Item": p.nome,
@@ -808,28 +858,47 @@ def render_aba_produtos(ator: Usuario) -> None:
         item_dict["Status"] = "Ativo" if p.ativo else "Inativo"
         linhas.append(item_dict)
 
-    st.dataframe(pd.DataFrame(linhas), use_container_width=True, hide_index=True)
-
+    df_prod = pd.DataFrame(linhas)
     if pode_editar:
-        rotulo_secao("Manutenção de item")
-        mapa_prod = {f"{p.sku} — {p.nome} [{'Ativo' if p.ativo else 'Inativo'}]": p for p in produtos}
-        cp_sel, cp_ed, cp_st = st.columns([5, 1.5, 1.5])
-        with cp_sel:
-            chave_p = st.selectbox(
-                "Selecionar item",
-                options=list(mapa_prod.keys()),
-                label_visibility="collapsed",
+        idx_prod = render_tabela_selecionavel(
+            df_prod,
+            key=f"tbl_produtos_p{res.pagina}",
+            instrucao="Clique em um item da tabela para editar ou alterar seu status.",
+        )
+    else:
+        st.dataframe(df_prod, width="stretch", hide_index=True)
+        idx_prod = None
+
+    render_controles_paginacao(
+        chave_estado=chave_pag,
+        pagina_atual=res.pagina,
+        total_registros=res.total,
+        tamanho_pagina=res.tamanho_pagina,
+        inicio=res.inicio_intervalo,
+        fim=res.fim_intervalo,
+    )
+
+    if pode_editar and idx_prod is not None:
+        prod_foco = res.itens[idx_prod]
+        rotulo_secao("Ações no item selecionado")
+        cp_info, cp_ed, cp_st = st.columns([5, 1.5, 1.5])
+        with cp_info:
+            st.caption("ITEM SELECIONADO")
+            st.markdown(
+                f"<span class='hb-mono'>{prod_foco.sku}</span> · **{prod_foco.nome}**",
+                unsafe_allow_html=True,
             )
-        prod_foco = mapa_prod[chave_p]
         with cp_ed:
-            if st.button("Editar item", type="secondary", use_container_width=True):
+            if st.button("Editar item", type="primary", use_container_width=True):
                 cats_modal = categorias_ativas
                 if not any(c.id == prod_foco.categoria_id for c in cats_modal):
                     cats_modal = todas_categorias
                 modal_produto(ator, cats_modal, produto_atual=prod_foco)
         with cp_st:
             txt_p = "Inativar" if prod_foco.ativo else "Reativar"
-            if st.button(txt_p, type="secondary", use_container_width=True, key="btn_st_prod"):
+            if st.button(
+                txt_p, type="secondary", use_container_width=True, key="btn_st_prod"
+            ):
                 try:
                     with SessionLocal() as session:
                         svc.alterar_status_produto(
@@ -858,14 +927,22 @@ def render_aba_servicos(ator: Usuario) -> None:
             if st.button("Novo serviço", type="primary", use_container_width=True):
                 modal_servico(ator)
 
+    chave_pag = "pag_servicos"
+    pagina = obter_pagina_atual(chave_pag, f"{busca}|{exibir_inativos}")
+
     SessionLocal = get_session_factory()
     svc = CatalogoService()
     with SessionLocal() as session:
-        servicos = svc.listar_servicos(
-            session, ator, busca=busca, apenas_ativos=not exibir_inativos
+        res = svc.listar_servicos_paginado(
+            session,
+            ator,
+            busca=busca,
+            apenas_ativos=not exibir_inativos,
+            pagina=pagina,
+            tamanho_pagina=TAMANHO_PAGINA,
         )
 
-    if not servicos:
+    if not res.itens:
         estado_vazio(
             "Nenhum serviço encontrado",
             "Ajuste o termo de busca ou cadastre um novo serviço de mão de obra.",
@@ -882,28 +959,47 @@ def render_aba_servicos(ator: Usuario) -> None:
                 "Preço Base": formatar_moeda_brl(s.preco_base),
                 "Status": "Ativo" if s.ativo else "Inativo",
             }
-            for s in servicos
+            for s in res.itens
         ]
     )
-    st.dataframe(df_srv, use_container_width=True, hide_index=True)
 
     if pode_editar:
-        rotulo_secao("Manutenção de serviço")
-        mapa_srv = {f"{s.codigo} — {s.nome} [{'Ativo' if s.ativo else 'Inativo'}]": s for s in servicos}
-        cs_sel, cs_ed, cs_st = st.columns([5, 1.5, 1.5])
-        with cs_sel:
-            chave_s = st.selectbox(
-                "Selecionar serviço",
-                options=list(mapa_srv.keys()),
-                label_visibility="collapsed",
+        idx_srv = render_tabela_selecionavel(
+            df_srv,
+            key=f"tbl_servicos_p{res.pagina}",
+            instrucao="Clique em um serviço da tabela para editar ou alterar seu status.",
+        )
+    else:
+        st.dataframe(df_srv, width="stretch", hide_index=True)
+        idx_srv = None
+
+    render_controles_paginacao(
+        chave_estado=chave_pag,
+        pagina_atual=res.pagina,
+        total_registros=res.total,
+        tamanho_pagina=res.tamanho_pagina,
+        inicio=res.inicio_intervalo,
+        fim=res.fim_intervalo,
+    )
+
+    if pode_editar and idx_srv is not None:
+        srv_foco = res.itens[idx_srv]
+        rotulo_secao("Ações no serviço selecionado")
+        cs_info, cs_ed, cs_st = st.columns([5, 1.5, 1.5])
+        with cs_info:
+            st.caption("SERVIÇO SELECIONADO")
+            st.markdown(
+                f"<span class='hb-mono'>{srv_foco.codigo}</span> · **{srv_foco.nome}**",
+                unsafe_allow_html=True,
             )
-        srv_foco = mapa_srv[chave_s]
         with cs_ed:
-            if st.button("Editar serviço", type="secondary", use_container_width=True):
+            if st.button("Editar serviço", type="primary", use_container_width=True):
                 modal_servico(ator, servico_atual=srv_foco)
         with cs_st:
             txt_s = "Inativar" if srv_foco.ativo else "Reativar"
-            if st.button(txt_s, type="secondary", use_container_width=True, key="btn_st_srv"):
+            if st.button(
+                txt_s, type="secondary", use_container_width=True, key="btn_st_srv"
+            ):
                 try:
                     with SessionLocal() as session:
                         svc.alterar_status_servico(
@@ -929,14 +1025,22 @@ def render_aba_fornecedores(ator: Usuario) -> None:
         if st.button("Novo fornecedor", type="primary", use_container_width=True):
             modal_fornecedor(ator)
 
+    chave_pag = "pag_fornecedores"
+    pagina = obter_pagina_atual(chave_pag, f"{busca}|{exibir_inativos}")
+
     SessionLocal = get_session_factory()
     svc = FornecedorService()
     with SessionLocal() as session:
-        fornecedores = svc.listar_fornecedores(
-            session, ator, busca=busca, apenas_ativos=not exibir_inativos
+        res = svc.listar_fornecedores_paginado(
+            session,
+            ator,
+            busca=busca,
+            apenas_ativos=not exibir_inativos,
+            pagina=pagina,
+            tamanho_pagina=TAMANHO_PAGINA,
         )
 
-    if not fornecedores:
+    if not res.itens:
         estado_vazio(
             "Nenhum fornecedor encontrado",
             "Cadastre os fornecedores parceiros para habilitar pedidos de compra na Fase 3.",
@@ -954,38 +1058,49 @@ def render_aba_fornecedores(ator: Usuario) -> None:
                 "E-mail": f.email or "—",
                 "Status": "Ativo" if f.ativo else "Inativo",
             }
-            for f in fornecedores
+            for f in res.itens
         ]
     )
-    st.dataframe(df_forn, use_container_width=True, hide_index=True)
+    idx_forn = render_tabela_selecionavel(
+        df_forn,
+        key=f"tbl_fornecedores_p{res.pagina}",
+        instrucao="Clique em um fornecedor da tabela para editar ou alterar seu status.",
+    )
+    render_controles_paginacao(
+        chave_estado=chave_pag,
+        pagina_atual=res.pagina,
+        total_registros=res.total,
+        tamanho_pagina=res.tamanho_pagina,
+        inicio=res.inicio_intervalo,
+        fim=res.fim_intervalo,
+    )
 
-    rotulo_secao("Manutenção de fornecedor")
-    mapa_forn = {
-        f"{f.razao_social} ({f.cnpj_cpf}) — [{'Ativo' if f.ativo else 'Inativo'}]": f
-        for f in fornecedores
-    }
-    cf_sel, cf_ed, cf_st = st.columns([5, 1.5, 1.5])
-    with cf_sel:
-        chave_f = st.selectbox(
-            "Selecionar fornecedor",
-            options=list(mapa_forn.keys()),
-            label_visibility="collapsed",
-        )
-    forn_foco = mapa_forn[chave_f]
-    with cf_ed:
-        if st.button("Editar fornecedor", type="secondary", use_container_width=True):
-            modal_fornecedor(ator, fornecedor_atual=forn_foco)
-    with cf_st:
-        txt_f = "Inativar" if forn_foco.ativo else "Reativar"
-        if st.button(txt_f, type="secondary", use_container_width=True, key="btn_st_forn"):
-            try:
-                with SessionLocal() as session:
-                    svc.alterar_status_fornecedor(
-                        session, ator, forn_foco.id, not forn_foco.ativo
-                    )
-                st.rerun()
-            except ErroDominio as exc:
-                st.error(str(exc))
+    if idx_forn is not None:
+        forn_foco = res.itens[idx_forn]
+        rotulo_secao("Ações no fornecedor selecionado")
+        cf_info, cf_ed, cf_st = st.columns([5, 1.5, 1.5])
+        with cf_info:
+            st.caption("FORNECEDOR SELECIONADO")
+            st.markdown(
+                f"**{forn_foco.razao_social}** · <span class='hb-mono'>{forn_foco.cnpj_cpf}</span>",
+                unsafe_allow_html=True,
+            )
+        with cf_ed:
+            if st.button("Editar fornecedor", type="primary", use_container_width=True):
+                modal_fornecedor(ator, fornecedor_atual=forn_foco)
+        with cf_st:
+            txt_f = "Inativar" if forn_foco.ativo else "Reativar"
+            if st.button(
+                txt_f, type="secondary", use_container_width=True, key="btn_st_forn"
+            ):
+                try:
+                    with SessionLocal() as session:
+                        svc.alterar_status_fornecedor(
+                            session, ator, forn_foco.id, not forn_foco.ativo
+                        )
+                    st.rerun()
+                except ErroDominio as exc:
+                    st.error(str(exc))
 
 
 # =============================================================================
@@ -1000,7 +1115,7 @@ def render() -> None:
         return
 
     cabecalho_pagina(
-        "Cadastros",
+        "Cadastros Mestres",
         "Base unificada de clientes, frota de bicicletas, produtos, insumos, serviços e fornecedores.",
     )
 
