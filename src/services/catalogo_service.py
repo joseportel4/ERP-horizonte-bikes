@@ -19,6 +19,7 @@ from src.schemas.cadastros import (
     ProdutoWriteDTO,
     ServicoWriteDTO,
 )
+from src.schemas.comum import ResultadoPaginado
 from src.services.exceptions import EntidadeNaoEncontradaError, RegraNegocioError
 from src.services.rbac import (
     AcaoPermissao,
@@ -158,6 +159,56 @@ class CatalogoService:
             for p in produtos
         ]
 
+    def listar_produtos_visao_paginado(
+        self,
+        session: Session,
+        ator: Usuario,
+        *,
+        busca: Optional[str] = None,
+        categoria_id: Optional[uuid.UUID] = None,
+        tipo_item: Optional[str] = None,
+        apenas_ativos: bool = True,
+        pagina: int = 1,
+        tamanho_pagina: int = 20,
+    ) -> ResultadoPaginado[ProdutoVisaoDTO]:
+        _ator_db, ator_rbac = resolver_ator_autorizado(session, ator)
+        pode_ver_custo = tem_permissao(ator_rbac, AcaoPermissao.VER_PRECO_CUSTO)
+
+        pag = self.prod_repo.listar_paginado(
+            session,
+            busca=busca,
+            categoria_id=categoria_id,
+            tipo_item=tipo_item,
+            apenas_ativos=apenas_ativos,
+            pagina=pagina,
+            tamanho_pagina=tamanho_pagina,
+        )
+        dtos = [
+            ProdutoVisaoDTO(
+                id=p.id,
+                categoria_id=p.categoria_id,
+                categoria_nome=p.categoria.nome if p.categoria else "—",
+                sku=p.sku,
+                nome=p.nome,
+                descricao=p.descricao,
+                tipo_item=p.tipo_item,
+                unidade=p.unidade,
+                custo_medio=p.custo_medio if pode_ver_custo else None,
+                preco_venda=p.preco_venda,
+                estoque_atual=p.estoque_atual,
+                estoque_minimo=p.estoque_minimo,
+                localizacao=p.localizacao,
+                ativo=p.ativo,
+            )
+            for p in pag.itens
+        ]
+        return ResultadoPaginado(
+            itens=dtos,
+            total=pag.total,
+            pagina=pag.pagina,
+            tamanho_pagina=pag.tamanho_pagina,
+        )
+
     def criar_produto(
         self,
         session: Session,
@@ -260,6 +311,25 @@ class CatalogoService:
     ) -> list[Servico]:
         resolver_ator_autorizado(session, ator)
         return self.srv_repo.listar(session, busca=busca, apenas_ativos=apenas_ativos)
+
+    def listar_servicos_paginado(
+        self,
+        session: Session,
+        ator: Usuario,
+        *,
+        busca: Optional[str] = None,
+        apenas_ativos: bool = True,
+        pagina: int = 1,
+        tamanho_pagina: int = 20,
+    ) -> ResultadoPaginado[Servico]:
+        resolver_ator_autorizado(session, ator)
+        return self.srv_repo.listar_paginado(
+            session,
+            busca=busca,
+            apenas_ativos=apenas_ativos,
+            pagina=pagina,
+            tamanho_pagina=tamanho_pagina,
+        )
 
     def criar_servico(
         self,

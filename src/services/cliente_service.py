@@ -9,6 +9,7 @@ from src.config.database import transacao_atomica
 from src.models.cadastros import BicicletaCliente, Cliente, Usuario
 from src.repositories.cliente_repository import BicicletaRepository, ClienteRepository
 from src.schemas.cadastros import BicicletaWriteDTO, ClienteWriteDTO
+from src.schemas.comum import ResultadoPaginado
 from src.services.exceptions import EntidadeNaoEncontradaError, RegraNegocioError
 from src.services.rbac import (
     AcaoPermissao,
@@ -40,6 +41,44 @@ class ClienteService:
         return self.cliente_repo.listar(
             session, busca=busca, apenas_ativos=apenas_ativos
         )
+
+    def listar_clientes_paginado(
+        self,
+        session: Session,
+        ator: Usuario,
+        *,
+        busca: Optional[str] = None,
+        apenas_ativos: bool = True,
+        pagina: int = 1,
+        tamanho_pagina: int = 20,
+    ) -> ResultadoPaginado[Cliente]:
+        resolver_ator_autorizado(session, ator)
+        return self.cliente_repo.listar_paginado(
+            session,
+            busca=busca,
+            apenas_ativos=apenas_ativos,
+            pagina=pagina,
+            tamanho_pagina=tamanho_pagina,
+        )
+
+    def buscar_clientes_rapido(
+        self,
+        session: Session,
+        ator: Usuario,
+        *,
+        busca: Optional[str] = None,
+        limite: int = 20,
+    ) -> list[Cliente]:
+        resolver_ator_autorizado(session, ator)
+        return self.cliente_repo.buscar_rapido_ativos(
+            session, busca=busca, limite=limite
+        )
+
+    def obter_cliente_por_id(
+        self, session: Session, ator: Usuario, cliente_id: uuid.UUID
+    ) -> Cliente:
+        resolver_ator_autorizado(session, ator)
+        return self._obter_cliente_obrigatorio(session, cliente_id)
 
     def criar_cliente(
         self,

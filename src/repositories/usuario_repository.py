@@ -1,13 +1,15 @@
 from __future__ import annotations
 
+import math
 import uuid
 from typing import Optional
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from src.models.base import PerfilUsuario
 from src.models.cadastros import Usuario
+from src.schemas.comum import ResultadoPaginado
 
 
 class UsuarioRepository:
@@ -31,6 +33,51 @@ class UsuarioRepository:
         if apenas_ativos:
             stmt = stmt.where(Usuario.ativo.is_(True))
         return list(session.scalars(stmt).all())
+
+    def listar_paginado(
+        self,
+        session: Session,
+        *,
+        busca: Optional[str] = None,
+        apenas_ativos: bool = False,
+        pagina: int = 1,
+        tamanho_pagina: int = 20,
+    ) -> ResultadoPaginado[Usuario]:
+        filtros = []
+        if apenas_ativos:
+            filtros.append(Usuario.ativo.is_(True))
+        if busca and busca.strip():
+            termo = f"%{busca.strip()}%"
+            filtros.append(
+                or_(
+                    Usuario.nome.ilike(termo),
+                    Usuario.email.ilike(termo),
+                    Usuario.perfil.ilike(termo),
+                )
+            )
+
+        stmt_count = select(func.count()).select_from(Usuario)
+        if filtros:
+            stmt_count = stmt_count.where(*filtros)
+        total = int(session.scalar(stmt_count) or 0)
+
+        tam = max(1, tamanho_pagina)
+        total_pags = max(1, math.ceil(total / tam))
+        pag_efetiva = min(max(1, pagina), total_pags)
+        offset = (pag_efetiva - 1) * tam
+
+        stmt = select(Usuario)
+        if filtros:
+            stmt = stmt.where(*filtros)
+        stmt = (
+            stmt.order_by(Usuario.ativo.desc(), Usuario.nome.asc())
+            .limit(tam)
+            .offset(offset)
+        )
+        itens = list(session.scalars(stmt).all())
+        return ResultadoPaginado(
+            itens=itens, total=total, pagina=pag_efetiva, tamanho_pagina=tam
+        )
 
     def listar_mecanicos_ativos(self, session: Session) -> list[Usuario]:
         stmt = (

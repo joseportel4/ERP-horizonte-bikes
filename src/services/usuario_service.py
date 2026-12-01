@@ -9,6 +9,7 @@ from src.config.database import transacao_atomica
 from src.models.base import PerfilUsuario, utc_now
 from src.models.cadastros import Usuario
 from src.repositories.usuario_repository import UsuarioRepository
+from src.schemas.comum import ResultadoPaginado
 from src.schemas.usuario import (
     DadosLoginGoogle,
     UsuarioAlterarStatus,
@@ -155,6 +156,26 @@ class UsuarioService:
         ator_db = self._carregar_usuario_obrigatorio(session, ator.id)
         exigir_permissao(ator_db, AcaoPermissao.GERENCIAR_USUARIOS)
         return self.repo.listar_todos(session, apenas_ativos=apenas_ativos)
+
+    def listar_usuarios_paginado(
+        self,
+        session: Session,
+        ator: Usuario,
+        *,
+        busca: Optional[str] = None,
+        apenas_ativos: bool = False,
+        pagina: int = 1,
+        tamanho_pagina: int = 20,
+    ) -> ResultadoPaginado[Usuario]:
+        ator_db = self._carregar_usuario_obrigatorio(session, ator.id)
+        exigir_permissao(ator_db, AcaoPermissao.GERENCIAR_USUARIOS)
+        return self.repo.listar_paginado(
+            session,
+            busca=busca,
+            apenas_ativos=apenas_ativos,
+            pagina=pagina,
+            tamanho_pagina=tamanho_pagina,
+        )
 
     def _carregar_usuario_obrigatorio(
         self, session: Session, usuario_id: uuid.UUID

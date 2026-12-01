@@ -9,6 +9,7 @@ from src.config.database import transacao_atomica
 from src.models.cadastros import Fornecedor, Usuario
 from src.repositories.fornecedor_repository import FornecedorRepository
 from src.schemas.cadastros import FornecedorWriteDTO
+from src.schemas.comum import ResultadoPaginado
 from src.services.exceptions import EntidadeNaoEncontradaError, RegraNegocioError
 from src.services.rbac import (
     AcaoPermissao,
@@ -34,6 +35,26 @@ class FornecedorService:
         _ator_db, ator_rbac = resolver_ator_autorizado(session, ator)
         exigir_permissao(ator_rbac, AcaoPermissao.GERENCIAR_CATALOGO_FORNECEDORES)
         return self.repo.listar(session, busca=busca, apenas_ativos=apenas_ativos)
+
+    def listar_fornecedores_paginado(
+        self,
+        session: Session,
+        ator: Usuario,
+        *,
+        busca: Optional[str] = None,
+        apenas_ativos: bool = True,
+        pagina: int = 1,
+        tamanho_pagina: int = 20,
+    ) -> ResultadoPaginado[Fornecedor]:
+        _ator_db, ator_rbac = resolver_ator_autorizado(session, ator)
+        exigir_permissao(ator_rbac, AcaoPermissao.GERENCIAR_CATALOGO_FORNECEDORES)
+        return self.repo.listar_paginado(
+            session,
+            busca=busca,
+            apenas_ativos=apenas_ativos,
+            pagina=pagina,
+            tamanho_pagina=tamanho_pagina,
+        )
 
     def criar_fornecedor(
         self,
