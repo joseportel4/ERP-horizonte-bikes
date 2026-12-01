@@ -69,12 +69,12 @@ ERP-horizonte-bikes/
 
 Qualquer código gerado ou alterado **deve** preservar estas regras:
 
-1. **Proibição Absoluta de `DELETE` Físico e Sobrescrita de Histórico (`RN-GER-01` / `RN-CAD-01`):**
-   - **Cadastros:** usam exclusão lógica (`ativo = FALSE`). Registros inativos não aparecem em novos lançamentos, mas permanecem íntegros para o histórico.
+1. **Proibição Absoluta de `DELETE` Físico, Validação Documental e Sobrescrita de Histórico (`RN-GER-01` / `RN-CAD-01` / `RN-CAD-02`):**
+   - **Cadastros:** usam exclusão lógica (`ativo = FALSE`). Registros inativos não aparecem em novos lançamentos, mas permanecem íntegros para o histórico. CPF e CNPJ (em clientes e fornecedores) exigem **cálculo matemático real dos dígitos verificadores (módulo 11)** e máscara canônica.
    - **Transações (`compras`, `vendas`, `ordens_servico`, `movimentacoes_estoque`, `lancamentos_financeiros`):** jamais são deletadas ou sobrescritas destrutivamente. Cancelamentos usam status `CANCELADA`/`CANCELADO` + registros compensatórios de estorno (`ESTORNO_COMPRA`, `ESTORNO_VENDA`, `ESTORNO_OS`).
 2. **Livro-Razão de Estoque, Saldo Não-Negativo e Insumos (`RN-EST-01` / `RN-EST-02` / `RN-EST-05` / `RN-CAD-04`):**
    - É proibido `estoque_atual < 0` (todas as quantidades são inteiras por unidade/embalagem). Toda saída deve validar disponibilidade dentro da transação.
-   - Jamais atualize `produtos.estoque_atual` sem gravar simultaneamente uma linha imutável em `movimentacoes_estoque` (`tipo`, `quantidade`, `saldo_anterior`, `saldo_posterior`, `custo_unitario`, `origem`, `usuario_id`, `criado_em`).
+   - Jamais atualize `produtos.estoque_atual` ou `custo_medio` pelo CRUD de cadastros ou sem gravar simultaneamente uma linha imutável em `movimentacoes_estoque` (`tipo`, `quantidade`, `saldo_anterior`, `saldo_posterior`, `custo_unitario`, `origem`, `usuario_id`, `criado_em`).
    - Produtos distinguem-se entre `REVENDA` (vendidos no balcão ou aplicados unitariamente em `os_pecas`, com `preco_venda > 0`) e `INSUMO_OFICINA` (graxas, óleos, desengraxantes controlados por embalagem fechada, bloqueados no PDV, baixados via requisição `CONSUMO_OFICINA` quando abertos na bancada e custeados na margem operacional do BI).
 3. **Integrações Atômicas Obrigatórias entre Módulos (`RN-GER-02`):**
    - **Recebimento de Compra (`ABERTA → RECEBIDA`):** soma estoque (`ENTRADA_COMPRA`) + recalcula `custo_medio` ponderado do produto + gera `1..N` parcelas em Contas a Pagar (`DESPESA`, origem `COMPRA`).
@@ -101,8 +101,8 @@ O sistema opera com 4 perfis (`RN-AUTH-02`):
 
 - **`ADMIN` (Estratégico / Governança):** acesso total a todos os módulos + BI + **único perfil autorizado a gerenciar usuários e perfis**. *(Atenção: contas Google não pré-cadastradas em `usuarios` são bloqueadas no login; para avaliação do professor, pré-cadastre o e-mail Google/institucional dele na Gestão de Usuários ou via banco).*
 - **`GERENTE` (Tático / Back-office):** Compras, Gestão de Estoque (produtos, preços, custos e ajustes manuais), Financeiro completo (Contas a Pagar/Receber, despesas avulsas `MANUAL`, Fluxo de Caixa), BI, estornos e descontos especiais (até 30%). Não gerencia usuários.
-- **`ATENDENTE` (Operacional / Balcão):** Clientes e Bicicletas, Vendas (desconto até 10%), abertura e entrega/faturamento (`ENTREGUE`) de OS, consulta de estoque/preço de venda *(sem ver preço de custo)*. **Não acessa telas de Compras, Financeiro ou BI** (alimenta o Financeiro automaticamente nos bastidores ao faturar Venda/OS).
-- **`MECANICO` (Operacional / Bancada):** Diagnóstico, inclusão de peças/serviços e execução técnica de OS até o status `PRONTA`, requisição de insumos fechados para a bancada (`CONSUMO_OFICINA`), cadastro de Bicicletas e consulta técnica de estoque. **Segregação de função:** mecânico nunca realiza a entrega financeira (`ENTREGUE`) nem acessa Vendas, Compras, Financeiro ou BI.
+- **`ATENDENTE` (Operacional / Balcão):** Clientes e Bicicletas (CRUD e inativação), Vendas (desconto até 10%), abertura e entrega/faturamento (`ENTREGUE`) de OS, consulta de estoque/preço de venda *(sem ver preço de custo e sem ver Fornecedores)*. **Não acessa telas de Compras, Financeiro ou BI** (alimenta o Financeiro automaticamente nos bastidores ao faturar Venda/OS).
+- **`MECANICO` (Operacional / Bancada):** Diagnóstico, inclusão de peças/serviços e execução técnica de OS até o status `PRONTA`, requisição de insumos fechados para a bancada (`CONSUMO_OFICINA`), consulta de Clientes, cadastro e edição técnica de Bicicletas *(sem inativar clientes ou bicicletas)* e consulta técnica de estoque *(sem ver custo)*. **Segregação de função:** mecânico nunca realiza a entrega financeira (`ENTREGUE`) nem acessa Vendas, Compras, Fornecedores, Financeiro ou BI.
 
 ---
 

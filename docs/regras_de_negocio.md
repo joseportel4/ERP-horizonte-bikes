@@ -82,13 +82,14 @@ flowchart TB
   * `ADMIN` *(Diretoria / Proprietário — Nível Estratégico e Governança)*: acesso irrestrito a todos os módulos e ao BI, sendo o **único perfil autorizado a gerenciar usuários e perfis de acesso** (`usuarios`).
   * `GERENTE` *(Back-office Administrativo-Financeiro — Nível Tático/Gerencial)*: acesso completo à retaguarda do negócio — **Compras** (fornecedores e custos), **Gestão de Estoque** (cadastro de produtos, formação de preços e ajustes manuais), **Financeiro completo** (Contas a Pagar, Contas a Receber, despesas avulsas e Fluxo de Caixa), **BI / Dashboard**, além de alçada para descontos especiais e estornos/cancelamentos. Não gerencia permissões de usuários.
   * `ATENDENTE` *(Frente de Loja / Comercial — Nível Operacional)*: cadastro de Clientes e Bicicletas, operação de **Vendas** (orçamentos e faturamento de balcão), **abertura e entrega/faturamento (`ENTREGUE`) de Ordens de Serviço**, e consulta de saldo/preço de venda no Estoque. Não visualiza preços de custo e não acessa os módulos de Compras, Financeiro (alimentado automaticamente nos bastidores ao concluir Venda/OS) nem BI.
-  * `MECANICO` *(Bancada Técnica — Nível Operacional)*: atuação técnica exclusiva nas **Ordens de Serviço** (diagnóstico, inclusão de serviços/peças e execução até o status `PRONTA`), requisição de insumos fechados para uso na bancada (`CONSUMO_OFICINA`), cadastro de Bicicletas de clientes e consulta técnica de Estoque/Serviços. Por segregação de funções, não realiza entrega financeira (`ENTREGUE`) nem acessa Vendas, Compras, Financeiro ou BI.
+  * `MECANICO` *(Bancada Técnica — Nível Operacional)*: atuação técnica exclusiva nas **Ordens de Serviço** (diagnóstico, inclusão de serviços/peças e execução até o status `PRONTA`), requisição de insumos fechados para uso na bancada (`CONSUMO_OFICINA`), consulta de Clientes, cadastro e edição técnica de Bicicletas de clientes ativos (sem permissão para inativar clientes ou bicicletas) e consulta técnica de Estoque/Serviços. Por segregação de funções, não realiza entrega financeira (`ENTREGUE`) nem acessa Vendas, Compras, Fornecedores, Financeiro ou BI.
 
   | Módulo / Ação | `ADMIN` | `GERENTE` | `ATENDENTE` | `MECANICO` |
   | :--- | :---: | :---: | :---: | :---: |
   | **Gestão de Usuários e Perfis** | Total | — | — | — |
-  | **Cadastros (Clientes e Bikes)** | Total | Total | Criar / Editar | Consultar / Cadastrar Bike |
-  | **Cadastros (Fornecedores, Produtos, Preços, Serviços)** | Total | Total | Consulta (sem custo) | Consulta técnica |
+  | **Cadastros (Clientes e Bikes)** | Total | Total | Criar / Editar / Inativar | Consultar Clientes + Cadastrar/Editar Bike *(sem inativar)* |
+  | **Cadastros (Fornecedores)** | Total | Total | — | — |
+  | **Cadastros (Produtos, Preços, Serviços)** | Total | Total | Consulta (sem custo) | Consulta técnica (sem custo) |
   | **Compras (Pedidos e Recebimento)** | Total | Total | — | — |
   | **Estoque (Saldos / Ajustes Manuais)** | Total | Total | Consulta de saldo | Consulta + Baixa `CONSUMO_OFICINA` |
   | **Vendas (Orçamento / Venda Balcão)** | Total | Total (+ Estorno/Desc. extra) | Criar e Faturar | — |
@@ -104,14 +105,15 @@ flowchart TB
 ### 4.2 Cadastros Base (`RN-CAD`)
 
 * **RN-CAD-01 — Exclusão Lógica (Inativação):** Entidades cadastrais (`clientes`, `bicicletas_clientes`, `fornecedores`, `produtos`, `servicos`, `usuarios`) que possuam qualquer vínculo histórico **não podem sofrer `DELETE` físico**. A remoção ocorre via flag `ativo = FALSE`, ocultando o item em novas operações sem quebrar o histórico nem as análises da 2ª VA.
-* **RN-CAD-02 — Unicidade de Identificadores:**
-  * `produtos.sku` deve ser único.
-  * `clientes.cpf_cnpj` (quando informado) e `fornecedores.cnpj_cpf` devem ser únicos e válidos.
+* **RN-CAD-02 — Unicidade e Validação Matemática de Documentos:**
+  * `produtos.sku` e `servicos.codigo` devem ser únicos (normalizados em maiúsculas).
+  * `clientes.cpf_cnpj` (opcional, porém único quando informado) e `fornecedores.cnpj_cpf` (obrigatório e único) passam por **cálculo matemático real dos dígitos verificadores (módulo 11)** para CPF (11 dígitos) e CNPJ (14 dígitos), bloqueando sequências repetidas e armazenando o documento em máscara canônica (`000.000.000-00` ou `00.000.000/0000-00`).
   * `usuarios.email` deve ser único.
-* **RN-CAD-03 — Vínculo Cliente–Bicicleta:** Toda bicicleta cadastrada para atendimento na oficina deve pertencer obrigatoriamente a um cliente cadastrado (`cliente_id NOT NULL`), permitindo rastrear todo o histórico de manutenções daquela bicicleta ao longo do tempo.
-* **RN-CAD-04 — Natureza do Item (`REVENDA` vs. `INSUMO_OFICINA`) e Valores Positivos:**
+* **RN-CAD-03 — Vínculo Cliente–Bicicleta e Alçadas:** Toda bicicleta cadastrada deve pertencer obrigatoriamente a um cliente ativo (`cliente_id NOT NULL`), permitindo rastrear o histórico de manutenções ao longo do tempo. O perfil `MECANICO` pode cadastrar novas bicicletas e atualizar seus dados técnicos, enquanto a inativação/reativação de bicicletas e o gerenciamento de clientes competem exclusivamente a `ATENDENTE`, `GERENTE` e `ADMIN`.
+* **RN-CAD-04 — Natureza do Item (`REVENDA` vs. `INSUMO_OFICINA`), Valores Positivos e Blindagem de Saldo/Custo:**
   * Produtos classificados como `REVENDA` (bicicletas, peças unitárias e acessórios comercializados no balcão ou aplicados individualmente em OS) devem possuir `preco_venda > 0`.
-  * Produtos classificados como `INSUMO_OFICINA` (graxas, óleos a granel, desengraxantes, fluidos de bancada) são comprados e estocados por **embalagem fechada** (ex.: pote, frasco, galão), não exigem preço de venda (`preco_venda IS NULL`) e ficam **bloqueados para venda no balcão ou inclusão unitária em `os_pecas`**.
+  * Produtos classificados como `INSUMO_OFICINA` (graxas, óleos a granel, desengraxantes, fluidos de bancada) são comprados e estocados por **embalagem fechada** (ex.: pote, frasco, galão), não possuem preço de venda (`preco_venda IS NULL`) e ficam **bloqueados para venda no balcão ou inclusão unitária em `os_pecas`**.
+  * O cadastro e a edição cadastral de itens **nunca alteram `estoque_atual` nem `custo_medio`** (todo item nasce zerado e só sofre alteração de saldo/custo por meio de Compras ou Movimentações de Estoque auditadas — `RN-EST-02`).
   * Preços base de serviços devem ser `> 0` e o estoque mínimo de qualquer item deve ser `>= 0`.
 
 ---
