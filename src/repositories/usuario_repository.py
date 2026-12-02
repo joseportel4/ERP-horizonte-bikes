@@ -96,6 +96,23 @@ class UsuarioRepository:
         )
         return list(session.scalars(stmt).all())
 
+    def listar_vendedores_ativos(self, session: Session) -> list[Usuario]:
+        stmt = (
+            select(Usuario)
+            .where(
+                Usuario.ativo.is_(True),
+                Usuario.perfil.in_(
+                    [
+                        PerfilUsuario.ATENDENTE.value,
+                        PerfilUsuario.GERENTE.value,
+                        PerfilUsuario.ADMIN.value,
+                    ]
+                ),
+            )
+            .order_by(Usuario.nome.asc())
+        )
+        return list(session.scalars(stmt).all())
+
     def contar_usuarios(self, session: Session) -> int:
         stmt = select(func.count()).select_from(Usuario)
         return int(session.scalar(stmt) or 0)
