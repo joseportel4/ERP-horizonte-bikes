@@ -73,7 +73,7 @@ flowchart LR
 
 ### Fase 4 — Módulo de Vendas (Varejo / Balcão) e Comprovante PDF
 * **Escopo:**
-  * Implementar `venda_service`: ciclo `ORCAMENTO → CONCLUIDA | CANCELADA`, cliente opcional à vista e obrigatório a prazo (`RN-VEN-02`), alçada de desconto (`10%` `ATENDENTE` / `30%` `GERENTE` e `ADMIN`), bloqueio de itens `INSUMO_OFICINA`, faturamento atômico (`SAIDA_VENDA` + congelamento de `custo_unitario_momento` + Contas a Receber) e cancelamento com estorno (`ESTORNO_VENDA`).
+  * Implementar `venda_service`: ciclo `ORCAMENTO → CONCLUIDA | CANCELADA`, atribuição de `vendedor_id` (usuário logado por padrão, ou selecionável dentre vendedores ativos quando operado por `GERENTE`/`ADMIN` — `RN-VEN-06`), cliente opcional à vista e obrigatório a prazo (`RN-VEN-02`), alçada de desconto (`10%` `ATENDENTE` / `30%` `GERENTE` e `ADMIN`), bloqueio de itens `INSUMO_OFICINA`, faturamento atômico (`SAIDA_VENDA` + congelamento de `custo_unitario_momento` + Contas a Receber) e cancelamento com estorno (`ESTORNO_VENDA`).
   * Implementar gerador de **Comprovante de Venda em PDF** (`fpdf2`) exibindo código `VD-AAAA-NNNN`.
   * Construir tela de PDV / Orçamentos / Histórico de Vendas.
 * **Critério de Pronto (DoD):** Orçar e faturar vendas à vista e parceladas, validar bloqueio quando `qtd > estoque`, emitir PDF e testar estorno completo recompondo saldo e cancelando financeiro.
@@ -115,7 +115,8 @@ flowchart LR
   * Criar camada de **Modelagem Analítica** no PostgreSQL (`sql/003_views_bi.sql`) consumindo exclusivamente os dados transacionais gerados pelo ERP.
   * Implementar KPIs e visualizações interativas (`Pandas` + `Plotly`):
     * Receita e Margem Bruta: **Loja (Vendas) vs. Oficina (OS)**.
-    * **SLA da Oficina** (tempo médio de aprovação, bancada e entrega) e produtividade por mecânico.
+    * **Desempenho da Equipe (Comercial & Oficina):** faturamento, ticket médio, taxa de conversão de orçamentos e nível médio de desconto por vendedor (`vendedor_id`); volume de OS, receita de serviços e **eficiência de bancada** (tempo real vs. `tempo_estimado_min`) por mecânico (`mecanico_id`), além de recepções/entregas por atendente *(foco analítico de gestão, sem folha de comissão na 1ª VA)*.
+    * **SLA da Oficina** (tempo médio de aprovação, bancada e entrega) e gargalos de etapa.
     * **Giro de Estoque**, Curva ABC, itens em ponto de reposição e **Custo de Insumos de Bancada por OS** (detecção de desperdício).
     * **Saúde Financeira:** Fluxo de Caixa mensal (entradas x saídas), despesas operacionais e taxa de inadimplência.
   * Elaborar o **Documento Analítico da 2ª VA** (descrição dos indicadores, interpretação dos dados reais, identificação de gargalos/tendências e recomendações gerenciais — Seção 10.3.3 do edital).

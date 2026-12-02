@@ -90,8 +90,9 @@ Qualquer código gerado ou alterado **deve** preservar estas regras:
 5. **Chaves `UUID` + Códigos Amigáveis (`RN-GER-04`):**
    - Todas as PKs e FKs do banco usam `UUID` (`UUID DEFAULT gen_random_uuid()` no PostgreSQL / `uuid.UUID` no SQLAlchemy e Pydantic).
    - Jamais exiba UUIDs crus na interface ou em PDFs: use os códigos únicos de negócio (`produtos.sku`, `servicos.codigo`, `compras.codigo` [`CP-...`], `vendas.codigo` [`VD-...`] e `ordens_servico.codigo` [`OS-...`]).
-6. **Auditoria e Temporalidade (`RN-AUTH-03`):**
+6. **Auditoria, Desempenho de Equipe e Temporalidade (`RN-AUTH-03` / `RN-VEN-06` / `RN-OFI-02`):**
    - Todas as transações registram `usuario_id` (`UUID`) e timestamps com fuso horário (`TIMESTAMPTZ`).
+   - **Associação de Equipe para KPIs no BI (sem comissão financeira na 1ª VA):** `vendas.vendedor_id` assume o usuário logado por padrão, mas permite a `GERENTE`/`ADMIN` indicar o atendente responsável pela venda; `ordens_servico` mantém 1 único `mecanico_id` principal por OS (além de `aberto_por_id` e `entregue_por_id`), viabilizando métricas de conversão, desconto médio e tempo real vs. estimado no BI.
 
 ---
 

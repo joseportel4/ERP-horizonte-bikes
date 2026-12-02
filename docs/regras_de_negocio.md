@@ -154,6 +154,7 @@ flowchart TB
   3. Gera os títulos em `lancamentos_financeiros` (`tipo = 'RECEITA'`, `origem = 'VENDA'`): pagamentos à vista imediatos já nascem `PAGO` na data atual; pagamentos a prazo nascem `PENDENTE` conforme o parcelamento escolhido.
   4. Disponibiliza a emissão do **Comprovante de Venda em PDF**.
 * **RN-VEN-05 — Cancelamento e Estorno:** Cancelar uma venda `CONCLUIDA` (restrito a `GERENTE` ou `ADMIN`, com justificativa) altera seu status para `CANCELADA`, devolve os itens ao estoque via movimentação `ESTORNO_VENDA` e cancela/estorna os lançamentos financeiros vinculados.
+* **RN-VEN-06 — Atribuição de Vendedor e Desempenho Comercial:** Toda venda/orçamento registra `vendedor_id` (`NOT NULL`). Por padrão, assume o colaborador autenticado; quando lançada por `GERENTE` ou `ADMIN`, permite selecionar qual `ATENDENTE`/vendedor ativo conduziu o atendimento. Essa associação sustenta KPIs individuais de faturamento, margem defendida, desconto médio concedido e taxa de conversão de orçamentos na 2ª VA *(sem cálculo de folha/comissão automática na 1ª VA)*.
 
 ---
 
@@ -171,7 +172,7 @@ flowchart TB
       ABERTA --> CANCELADA: Desistência antes do serviço
       EM_MANUTENCAO --> CANCELADA: Cancelamento excepcional (estorna peças)
   ```
-* **RN-OFI-02 — Requisitos de Abertura:** Toda OS exige Cliente ativo, Bicicleta vinculada a esse cliente, Mecânico responsável designado e descrição do problema relatado.
+* **RN-OFI-02 — Requisitos de Abertura e Responsável Técnico Único:** Toda OS exige Cliente ativo, Bicicleta vinculada a esse cliente, **1 único Mecânico responsável principal (`mecanico_id`)** e descrição do problema relatado, além de registrar `aberto_por_id` na recepção e `entregue_por_id` no fechamento — permitindo avaliar na 2ª VA a produtividade por mecânico e a eficiência real de bancada (`pronta_em - iniciada_manutencao_em` vs. soma de `servicos.tempo_estimado_min`).
 * **RN-OFI-03 — Consumo de Peças na Aprovação/Execução (vs. Insumos de Bancada):** Enquanto a OS está em `ABERTA` ou `AGUARDANDO_APROVACAO`, as peças unitárias (`REVENDA`) listadas compõem apenas orçamento. Ao avançar para `EM_MANUTENCAO` (ou ao incluir nova peça durante `EM_MANUTENCAO`), o sistema valida saldo (`RN-EST-01`) e realiza a baixa imediata no estoque (`SAIDA_OS`), evitando que uma peça já instalada na bancada seja vendida no balcão. Já insumos a granel (graxa, óleo, desengraxante) têm seu custo embutido na precificação do Serviço (`servicos.preco_base`) e são baixados por embalagem fechada via `RN-EST-05` (`CONSUMO_OFICINA`).
 * **RN-OFI-04 — Requisito de Conclusão Técnica:** Uma OS só pode avançar para `PRONTA` se possuir ao menos **1 serviço (mão de obra)** registrado.
 * **RN-OFI-05 — Entrega e Faturamento da OS:** Ao mudar de `PRONTA` para `ENTREGUE` (ação restrita a `ATENDENTE`, `GERENTE` ou `ADMIN`, vedada ao `MECANICO`), o sistema consolida `valor_servicos + valor_pecas - desconto`, gera em transação atômica os lançamentos em `lancamentos_financeiros` (`tipo = 'RECEITA'`, `origem = 'OS'`), registra `entregue_em` e libera o **Comprovante de Ordem de Serviço em PDF**.
