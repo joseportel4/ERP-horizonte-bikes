@@ -201,6 +201,63 @@ textarea:focus-visible {
     color: var(--text-muted);
     margin: 1rem 0 0.5rem 0;
 }
+
+/* Faixa de indicadores enxuta com divisores secos de 1px (sem cards pesados) */
+.hb-kpi-strip {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    border-top: 1px solid var(--border-subtle);
+    border-bottom: 1px solid var(--border-subtle);
+    margin-bottom: 1.25rem;
+    background-color: transparent;
+}
+
+.hb-kpi-cell {
+    padding: 0.75rem 1rem;
+    border-right: 1px solid var(--border-subtle);
+}
+
+.hb-kpi-cell:first-child {
+    padding-left: 0.25rem;
+}
+
+.hb-kpi-cell:last-child {
+    border-right: none;
+}
+
+.hb-kpi-label {
+    font-size: 0.72rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+    margin: 0 0 0.2rem 0;
+}
+
+.hb-kpi-value {
+    font-family: 'JetBrains Mono', monospace;
+    font-variant-numeric: tabular-nums;
+    font-size: 1.2rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    margin: 0;
+    line-height: 1.25;
+}
+
+.hb-kpi-sub {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    margin: 0.15rem 0 0 0;
+}
+
+.hb-context-bar {
+    padding: 0.6rem 0.85rem;
+    margin: 0.5rem 0 0.65rem 0;
+    background-color: var(--bg-secondary);
+    border-top: 1px solid var(--border-subtle);
+    border-bottom: 1px solid var(--border-subtle);
+    font-size: 0.84rem;
+}
 </style>
 """
 
@@ -230,5 +287,27 @@ def estado_vazio(titulo: str, detalhe: str) -> None:
         f'<p class="hb-empty-title">{titulo}</p>'
         f'<p class="hb-empty-detail">{detalhe}</p>'
         f"</div>",
+        unsafe_allow_html=True,
+    )
+
+
+def faixa_indicadores(metricas: list[tuple[str, str, Optional[str]]]) -> None:
+    """
+    Renderiza grade horizontal enxuta de indicadores operacionais [(rotulo, valor, detalhe)].
+    """
+    if not metricas:
+        return
+    celulas = []
+    for rotulo, valor, detalhe in metricas:
+        sub = f'<p class="hb-kpi-sub">{detalhe}</p>' if detalhe else ""
+        celulas.append(
+            f'<div class="hb-kpi-cell">'
+            f'<p class="hb-kpi-label">{rotulo}</p>'
+            f'<p class="hb-kpi-value">{valor}</p>'
+            f"{sub}"
+            f"</div>"
+        )
+    st.markdown(
+        f'<div class="hb-kpi-strip">{"".join(celulas)}</div>',
         unsafe_allow_html=True,
     )
