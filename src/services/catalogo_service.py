@@ -209,6 +209,44 @@ class CatalogoService:
             tamanho_pagina=pag.tamanho_pagina,
         )
 
+    def buscar_produtos_rapido(
+        self,
+        session: Session,
+        ator: Usuario,
+        *,
+        busca: Optional[str] = None,
+        tipo_item: Optional[str] = None,
+        limite: int = 20,
+    ) -> list[ProdutoVisaoDTO]:
+        """Busca rápida (LIMIT 20) de produtos ativos respeitando sigilo de custo (RN-AUTH-02)."""
+        _ator_db, ator_rbac = resolver_ator_autorizado(session, ator)
+        pode_ver_custo = tem_permissao(ator_rbac, AcaoPermissao.VER_PRECO_CUSTO)
+        produtos = self.prod_repo.buscar_rapido_ativos(
+            session,
+            busca=busca,
+            tipo_item=tipo_item,
+            limite=limite,
+        )
+        return [
+            ProdutoVisaoDTO(
+                id=p.id,
+                categoria_id=p.categoria_id,
+                categoria_nome=p.categoria.nome if p.categoria else "—",
+                sku=p.sku,
+                nome=p.nome,
+                descricao=p.descricao,
+                tipo_item=p.tipo_item,
+                unidade=p.unidade,
+                custo_medio=p.custo_medio if pode_ver_custo else None,
+                preco_venda=p.preco_venda,
+                estoque_atual=p.estoque_atual,
+                estoque_minimo=p.estoque_minimo,
+                localizacao=p.localizacao,
+                ativo=p.ativo,
+            )
+            for p in produtos
+        ]
+
     def criar_produto(
         self,
         session: Session,

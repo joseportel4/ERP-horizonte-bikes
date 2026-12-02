@@ -56,6 +56,25 @@ class FornecedorService:
             tamanho_pagina=tamanho_pagina,
         )
 
+    def buscar_fornecedores_rapido(
+        self,
+        session: Session,
+        ator: Usuario,
+        *,
+        busca: Optional[str] = None,
+        incluir_id: Optional[uuid.UUID] = None,
+        limite: int = 20,
+    ) -> list[Fornecedor]:
+        """Busca filtrada com LIMIT para modais de vínculo (ex.: Compras)."""
+        _ator_db, ator_rbac = resolver_ator_autorizado(session, ator)
+        exigir_permissao(ator_rbac, AcaoPermissao.OPERAR_COMPRAS)
+        lista = self.repo.buscar_rapido_ativos(session, busca=busca, limite=limite)
+        if incluir_id is not None and all(f.id != incluir_id for f in lista):
+            fixo = self.repo.buscar_por_id(session, incluir_id)
+            if fixo is not None:
+                lista.insert(0, fixo)
+        return lista
+
     def criar_fornecedor(
         self,
         session: Session,
