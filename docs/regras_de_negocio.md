@@ -120,14 +120,14 @@ flowchart TB
 
 ### 4.3 Compras (`RN-CMP`)
 
-* **RN-CMP-01 — Estados da Compra:** Uma compra possui os status `ABERTA` (pedido registrado aguardando entrega), `RECEBIDA` (mercadoria conferida e integrada) ou `CANCELADA`.
-* **RN-CMP-02 — Composição Mínima:** Todo pedido de compra exige um fornecedor ativo e pelo menos 1 item com `quantidade > 0` e `custo_unitario > 0`.
+* **RN-CMP-01 — Estados da Compra:** Uma compra possui os status `ABERTA` (pedido registrado aguardando entrega), `RECEBIDA` (mercadoria conferida e integrada) ou `CANCELADA` (permitindo tanto registrar o pedido em aberto para conferência posterior quanto confirmar o recebimento imediato no ato do lançamento).
+* **RN-CMP-02 — Composição Mínima:** Todo pedido de compra exige um fornecedor ativo e pelo menos 1 item ativo com `quantidade > 0` e `custo_unitario > 0`.
 * **RN-CMP-03 — Recebimento Integrado Atômico:** Ao confirmar o recebimento (`ABERTA → RECEBIDA`), o sistema executa em uma única transação de banco de dados:
   1. Cria registros de entrada em `movimentacoes_estoque` (`ENTRADA_COMPRA`) e incrementa `produtos.estoque_atual`.
   2. Atualiza o `custo_medio` do produto pela fórmula do custo médio ponderado:
      $$\text{Novo Custo} = \frac{(\text{Saldo Atual} \times \text{Custo Atual}) + (\text{Qtd Comprada} \times \text{Custo Compra})}{\text{Saldo Atual} + \text{Qtd Comprada}}$$
-  3. Gera automaticamente `1..N` parcelas em `lancamentos_financeiros` (`tipo = 'DESPESA'`, `origem = 'COMPRA'`, `status = 'PENDENTE'`) com as respectivas datas de vencimento.
-* **RN-CMP-04 — Imutabilidade Pós-Recebimento:** Compras com status `RECEBIDA` não podem ser editadas. Correções exigem cancelamento/estorno (`GERENTE` ou `ADMIN`), permitido apenas se houver saldo suficiente em estoque para reverter a entrada dos itens.
+  3. Gera automaticamente `1..N` parcelas em `lancamentos_financeiros` (`tipo = 'DESPESA'`, `origem = 'COMPRA'`, `status = 'PENDENTE'`) com divisão exata de centavos (eventual resíduo na 1ª parcela) e respectivas datas de vencimento.
+* **RN-CMP-04 — Imutabilidade Pós-Recebimento e Estorno Sincronizado:** Compras com status `RECEBIDA` não podem ser editadas. Correções exigem cancelamento/estorno (`GERENTE` ou `ADMIN` com justificativa), permitido apenas se houver saldo suficiente em estoque para reverter a entrada de todos os itens (`ESTORNO_COMPRA`). No Financeiro, parcelas `PENDENTE` são marcadas como `CANCELADO` e, caso alguma parcela já esteja liquidada (`PAGO`), o histórico original é preservado (`RN-GER-01`) gerando-se automaticamente um lançamento compensatório de recomposição de caixa vinculado à mesma `compra_id`.
 
 ---
 
