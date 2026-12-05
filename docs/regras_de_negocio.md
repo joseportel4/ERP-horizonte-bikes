@@ -143,17 +143,17 @@ flowchart TB
 
 ### 4.5 Vendas — Varejo / Balcão (`RN-VEN`)
 
-* **RN-VEN-01 — Ciclo de Vida Comercial:** A venda opera nos status `ORCAMENTO` (cotação sem reserva/baixa de estoque nem impacto financeiro), `CONCLUIDA` (faturada) ou `CANCELADA`.
+* **RN-VEN-01 — Ciclo de Vida Comercial:** A venda opera nos status `ORCAMENTO` (cotação sem reserva/baixa de estoque nem impacto financeiro), `CONCLUIDA` (faturada) ou `CANCELADA` (permitindo tanto salvar e converter um orçamento posteriormente quanto concluir e faturar a venda diretamente no ato do atendimento).
 * **RN-VEN-02 — Identificação do Cliente conforme Pagamento:**
-  * Vendas com pagamento imediato à vista (`DINHEIRO`, `PIX`, `CARTAO_DEBITO`) permitem `cliente_id = NULL` (*Consumidor Final*) ou cliente cadastrado.
-  * Vendas a prazo / parceladas (`CARTAO_CREDITO`, `BOLETO`, `CREDIARIO`) exigem obrigatoriamente um **Cliente cadastrado** (`cliente_id NOT NULL`).
-* **RN-VEN-03 — Alçada de Desconto:** Descontos de até `10%` sobre o subtotal podem ser aplicados por `ATENDENTE`; descontos superiores (limitados a `30%`) exigem perfil `GERENTE` ou `ADMIN`. O total final da venda deve ser sempre `> 0`.
+  * Vendas com pagamento imediato à vista (`DINHEIRO`, `PIX`, `CARTAO_DEBITO`) exigem parcela única (`1x`) e permitem `cliente_id = NULL` (*Consumidor Final*) ou cliente ativo cadastrado.
+  * Vendas a prazo / parceladas (`CARTAO_CREDITO`, `BOLETO`, `CREDIARIO`) exigem obrigatoriamente um **Cliente ativo cadastrado** (`cliente_id NOT NULL`).
+* **RN-VEN-03 — Preço de Tabela e Alçada de Desconto:** O preço unitário de cada item parte sempre do `preco_venda` vigente no catálogo (impedindo alteração arbitrária de preço unitário no balcão), concentrando qualquer concessão comercial em `vendas.desconto`. Descontos de até `10%` sobre o subtotal podem ser aplicados por `ATENDENTE`; descontos superiores (limitados a `30%`) exigem perfil `GERENTE` ou `ADMIN`. O total final da venda deve ser sempre `> 0`.
 * **RN-VEN-04 — Faturamento Integrado Atômico:** Ao converter/concluir uma venda (`CONCLUIDA`), em transação atômica:
-  1. Valida estoque disponível de todos os itens (`RN-EST-01`).
-  2. Deduz `estoque_atual` e grava `SAIDA_VENDA` em `movimentacoes_estoque` (congelando `preco_unitario` e `custo_unitario_momento` no item da venda para cálculo exato de margem no BI).
-  3. Gera os títulos em `lancamentos_financeiros` (`tipo = 'RECEITA'`, `origem = 'VENDA'`): pagamentos à vista imediatos já nascem `PAGO` na data atual; pagamentos a prazo nascem `PENDENTE` conforme o parcelamento escolhido.
-  4. Disponibiliza a emissão do **Comprovante de Venda em PDF**.
-* **RN-VEN-05 — Cancelamento e Estorno:** Cancelar uma venda `CONCLUIDA` (restrito a `GERENTE` ou `ADMIN`, com justificativa) altera seu status para `CANCELADA`, devolve os itens ao estoque via movimentação `ESTORNO_VENDA` e cancela/estorna os lançamentos financeiros vinculados.
+  1. Valida estoque disponível e natureza `REVENDA` de todos os itens (`RN-EST-01` / `RN-CAD-04`).
+  2. Deduz `estoque_atual` e grava `SAIDA_VENDA` em `movimentacoes_estoque` (congelando `preco_unitario` e `custo_unitario_momento` no item da venda para cálculo exato de margem no BI, mantendo sigilo de custo para `ATENDENTE`).
+  3. Gera os títulos em `lancamentos_financeiros` (`tipo = 'RECEITA'`, `origem = 'VENDA'`): pagamentos à vista imediatos já nascem `PAGO` na data atual; pagamentos a prazo nascem `PENDENTE` conforme o parcelamento exato em `Decimal`.
+  4. Disponibiliza a emissão do **Comprovante de Venda em PDF** (`VD-AAAA-NNNN.pdf`).
+* **RN-VEN-05 — Cancelamento e Estorno Sincronizado:** Cancelar uma venda `CONCLUIDA` (restrito a `GERENTE` ou `ADMIN`, com justificativa) altera seu status para `CANCELADA`, devolve os itens ao estoque via movimentação `ESTORNO_VENDA` e sincroniza o Financeiro: parcelas `PENDENTE` passam a `CANCELADO` e parcelas já `PAGO` permanecem intactas (`RN-GER-01`), gerando-se automaticamente um lançamento compensatório de saída de caixa (`tipo = 'DESPESA'`, `origem = 'VENDA'`, `status = 'PAGO'`) vinculado à mesma `venda_id`.
 * **RN-VEN-06 — Atribuição de Vendedor e Desempenho Comercial:** Toda venda/orçamento registra `vendedor_id` (`NOT NULL`). Por padrão, assume o colaborador autenticado; quando lançada por `GERENTE` ou `ADMIN`, permite selecionar qual `ATENDENTE`/vendedor ativo conduziu o atendimento. Essa associação sustenta KPIs individuais de faturamento, margem defendida, desconto médio concedido e taxa de conversão de orçamentos na 2ª VA *(sem cálculo de folha/comissão automática na 1ª VA)*.
 
 ---
