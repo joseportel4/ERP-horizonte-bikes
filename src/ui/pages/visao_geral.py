@@ -70,9 +70,6 @@ def render() -> None:
             f'<span class="hb-mono">{usuario_efetivo.perfil}{sufixo}</span>',
             unsafe_allow_html=True,
         )
-    with col3:
-        st.caption("BANCO DE DADOS")
-        st.markdown(f'<span class="hb-mono">{status_banco}</span>', unsafe_allow_html=True)
 
     rotulo_secao("Módulos habilitados para este perfil")
     linhas = []
