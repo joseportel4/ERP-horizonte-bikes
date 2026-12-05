@@ -16,7 +16,9 @@ from src.models.base import (
 from src.models.financeiro import LancamentoFinanceiro
 from src.repositories.financeiro_repository import (
     CAT_COMPRA_PADRAO,
+    CAT_OUTRAS_DESPESAS,
     CAT_OUTRAS_RECEITAS,
+    CAT_VENDA_PADRAO,
     FinanceiroRepository,
 )
 from src.schemas.financeiro import (
@@ -24,6 +26,7 @@ from src.schemas.financeiro import (
     LancamentoFinanceiroVisaoDTO,
     ParcelaCalculadaDTO,
 )
+from src.schemas.vendas import eh_pagamento_a_vista
 from src.services.exceptions import RegraNegocioError
 
 
@@ -241,6 +244,171 @@ class FinanceiroService:
                 usuario_id=usuario_id,
                 baixado_por_id=usuario_id,
                 observacoes=f"Recomposição automática de valores pagos ({codigo_compra}): {motivo}",
+            )
+            self.repo.salvar_lancamento(session, compensatorio)
+            existentes.append(compensatorio)
+
+        return existentes
+
+    def gerar_contas_receber_venda_na_sessao(
+        self,
+        session: Session,
+        *,
+        usuario_id: uuid.UUID,
+        venda_id: uuid.UUID,
+        codigo_venda: str,
+        cliente_nome: str,
+        valor_total: Decimal,
+        data_competencia: date,
+        condicao: CondicaoPagamentoDTO,
+        observacoes: Optional[str] = None,
+    ) -> list[LancamentoFinanceiro]:
+        """
+        RN-VEN-04 / RN-FIN-01:
+        - Pagamentos à vista (Dinheiro, PIX, Cartão de Débito): gera título RECEITA já PAGO na data atual.
+        - Pagamentos a prazo (Cartão de Crédito, Boleto, Crediário): gera 1..N parcelas PENDENTE exatas.
+        """
+        if condicao.forma_pagamento is None:
+            raise RegraNegocioError(
+                "A forma de pagamento é obrigatória para gerar os títulos da venda."
+            )
+
+        categoria = self.repo.obter_ou_criar_categoria_padrao(
+            session,
+            nome=CAT_VENDA_PADRAO,
+            tipo=TipoFinanceiro.RECEITA,
+        )
+        forma_str = condicao.forma_pagamento.value
+        total_quantizado = Decimal(str(valor_total)).quantize(Decimal("0.01"))
+
+        if eh_pagamento_a_vista(condicao.forma_pagamento):
+            if condicao.total_parcelas != 1:
+                raise RegraNegocioError(
+                    "Pagamentos à vista exigem parcela única (1x)."
+                )
+            descricao = f"Venda {codigo_venda} ({cliente_nome}) — À vista"[:200]
+            lanc_vista = LancamentoFinanceiro(
+                categoria_financeira_id=categoria.id,
+                tipo=TipoFinanceiro.RECEITA.value,
+                origem=OrigemFinanceiro.VENDA.value,
+                descricao=descricao,
+                numero_parcela=1,
+                total_parcelas=1,
+                valor_original=total_quantizado,
+                valor_pago=total_quantizado,
+                data_competencia=data_competencia,
+                data_vencimento=data_competencia,
+                data_pagamento=data_competencia,
+                forma_pagamento=forma_str,
+                status=StatusFinanceiro.PAGO.value,
+                venda_id=venda_id,
+                usuario_id=usuario_id,
+                baixado_por_id=usuario_id,
+                observacoes=observacoes,
+            )
+            return [self.repo.salvar_lancamento(session, lanc_vista)]
+
+        parcelas_calc = calcular_parcelas_exatas(total_quantizado, condicao)
+        lancamentos: list[LancamentoFinanceiro] = []
+        for p in parcelas_calc:
+            sufixo_parc = (
+                f"Parcela {p.numero_parcela}/{p.total_parcelas}"
+                if p.total_parcelas > 1
+                else "Parcela única"
+            )
+            descricao = f"Venda {codigo_venda} ({cliente_nome}) — {sufixo_parc}"[:200]
+            lancamentos.append(
+                LancamentoFinanceiro(
+                    categoria_financeira_id=categoria.id,
+                    tipo=TipoFinanceiro.RECEITA.value,
+                    origem=OrigemFinanceiro.VENDA.value,
+                    descricao=descricao,
+                    numero_parcela=p.numero_parcela,
+                    total_parcelas=p.total_parcelas,
+                    valor_original=p.valor_original,
+                    valor_pago=None,
+                    data_competencia=data_competencia,
+                    data_vencimento=p.data_vencimento,
+                    data_pagamento=None,
+                    forma_pagamento=forma_str,
+                    status=StatusFinanceiro.PENDENTE.value,
+                    venda_id=venda_id,
+                    usuario_id=usuario_id,
+                    baixado_por_id=None,
+                    observacoes=observacoes,
+                )
+            )
+        return self.repo.salvar_lancamentos(session, lancamentos)
+
+    def estornar_lancamentos_venda_na_sessao(
+        self,
+        session: Session,
+        *,
+        usuario_id: uuid.UUID,
+        venda_id: uuid.UUID,
+        codigo_venda: str,
+        motivo: str,
+        data_estorno: Optional[date] = None,
+    ) -> list[LancamentoFinanceiro]:
+        """
+        RN-VEN-05 / RN-FIN-05 / RN-GER-01:
+        - Marca parcelas PENDENTE como CANCELADO.
+        - Caso haja parcelas já liquidadas (PAGO, ex.: venda à vista ou parcela recebida),
+          preserva o registro original intacto e gera lançamento compensatório de saída de caixa
+          (DESPESA, origem VENDA, PAGO).
+        """
+        hoje = data_estorno or date.today()
+        existentes = self.repo.listar_por_venda(
+            session, venda_id, para_atualizacao=True
+        )
+        soma_ja_recebida = Decimal("0.00")
+        forma_referencia = FormaPagamento.PIX.value
+
+        nota_estorno = f"Cancelado por estorno da venda {codigo_venda}: {motivo}"
+
+        for lanc in existentes:
+            if lanc.status == StatusFinanceiro.PENDENTE.value:
+                lanc.status = StatusFinanceiro.CANCELADO.value
+                lanc.observacoes = (
+                    f"{lanc.observacoes} | {nota_estorno}"
+                    if lanc.observacoes
+                    else nota_estorno
+                )
+            elif (
+                lanc.status == StatusFinanceiro.PAGO.value
+                and lanc.tipo == TipoFinanceiro.RECEITA.value
+                and lanc.valor_pago is not None
+            ):
+                soma_ja_recebida += lanc.valor_pago
+                if lanc.forma_pagamento:
+                    forma_referencia = lanc.forma_pagamento
+
+        session.flush()
+
+        if soma_ja_recebida > Decimal("0.00"):
+            cat_estorno = self.repo.obter_ou_criar_categoria_padrao(
+                session,
+                nome=CAT_OUTRAS_DESPESAS,
+                tipo=TipoFinanceiro.DESPESA,
+            )
+            compensatorio = LancamentoFinanceiro(
+                categoria_financeira_id=cat_estorno.id,
+                tipo=TipoFinanceiro.DESPESA.value,
+                origem=OrigemFinanceiro.VENDA.value,
+                descricao=f"Estorno financeiro Venda {codigo_venda}"[:200],
+                numero_parcela=1,
+                total_parcelas=1,
+                valor_original=soma_ja_recebida.quantize(Decimal("0.01")),
+                valor_pago=soma_ja_recebida.quantize(Decimal("0.01")),
+                data_competencia=hoje,
+                data_vencimento=hoje,
+                data_pagamento=hoje,
+                forma_pagamento=forma_referencia,
+                status=StatusFinanceiro.PAGO.value,
+                venda_id=venda_id,
+                usuario_id=usuario_id,
+                baixado_por_id=usuario_id,
+                observacoes=f"Devolução automática de valores recebidos ({codigo_venda}): {motivo}",
             )
             self.repo.salvar_lancamento(session, compensatorio)
             existentes.append(compensatorio)

@@ -435,6 +435,115 @@ class EstoqueService:
 
         return movimentacoes
 
+    def aplicar_saida_venda_na_sessao(
+        self,
+        session: Session,
+        *,
+        usuario_id: uuid.UUID,
+        venda_id: uuid.UUID,
+        codigo_venda: str,
+        itens: list[tuple[uuid.UUID, int]],
+    ) -> dict[uuid.UUID, Decimal]:
+        """
+        RN-VEN-04 / RN-EST-01 / RN-CAD-04:
+        Valida disponibilidade e natureza REVENDA de todos os itens, deduz saldo e grava SAIDA_VENDA.
+        Retorna mapa {produto_id: custo_unitario_momento} para congelamento da margem bruta.
+        """
+        mapa_produtos = self.repo.buscar_produtos_para_atualizacao(
+            session, [pid for pid, _ in itens]
+        )
+
+        # Valida integralmente todos os itens antes de mutar qualquer registro
+        for produto_id, quantidade in itens:
+            produto = mapa_produtos.get(produto_id)
+            if produto is None:
+                raise EntidadeNaoEncontradaError("Produto da venda não encontrado no estoque.")
+            if not produto.ativo:
+                raise RegraNegocioError(
+                    f"O item '{produto.sku} — {produto.nome}' está inativo e não pode ser vendido."
+                )
+            if produto.tipo_item != TipoItem.REVENDA.value:
+                raise RegraNegocioError(
+                    f"O item '{produto.sku} — {produto.nome}' é um insumo interno de oficina "
+                    "e está bloqueado para venda no balcão (RN-CAD-04)."
+                )
+            self._validar_saldo_disponivel(produto, quantidade)
+
+        custos_congelados: dict[uuid.UUID, Decimal] = {}
+        for produto_id, quantidade in itens:
+            produto = mapa_produtos[produto_id]
+            saldo_ant = produto.estoque_atual
+            saldo_post = saldo_ant - quantidade
+            custo_momento = produto.custo_medio.quantize(Decimal("0.01"))
+
+            produto.estoque_atual = saldo_post
+            custos_congelados[produto.id] = custo_momento
+
+            mov = MovimentacaoEstoque(
+                produto_id=produto.id,
+                usuario_id=usuario_id,
+                tipo=TipoMovimentacaoEstoque.SAIDA_VENDA.value,
+                quantidade=quantidade,
+                saldo_anterior=saldo_ant,
+                saldo_posterior=saldo_post,
+                custo_unitario=custo_momento,
+                venda_id=venda_id,
+                motivo=f"Faturamento da venda {codigo_venda}",
+            )
+            self.repo.registrar_movimentacao(session, mov)
+
+        return custos_congelados
+
+    def estornar_saida_venda_na_sessao(
+        self,
+        session: Session,
+        *,
+        usuario_id: uuid.UUID,
+        venda_id: uuid.UUID,
+        codigo_venda: str,
+        motivo: str,
+        itens: list[tuple[uuid.UUID, int, Decimal]],
+    ) -> list[MovimentacaoEstoque]:
+        """
+        RN-VEN-05 / RN-EST-02:
+        Recompõe o saldo físico dos produtos vendidos e registra ESTORNO_VENDA no livro-razão.
+        """
+        mapa_produtos = self.repo.buscar_produtos_para_atualizacao(
+            session, [pid for pid, _, _ in itens]
+        )
+        movimentacoes: list[MovimentacaoEstoque] = []
+
+        for produto_id, quantidade, custo_momento in itens:
+            produto = mapa_produtos.get(produto_id)
+            if produto is None:
+                raise EntidadeNaoEncontradaError("Produto da venda não encontrado no estoque.")
+
+            saldo_ant = produto.estoque_atual
+            novo_custo = calcular_novo_custo_medio(
+                saldo_anterior=saldo_ant,
+                custo_medio_anterior=produto.custo_medio,
+                quantidade_entrada=quantidade,
+                custo_unitario_entrada=custo_momento,
+            )
+            saldo_post = saldo_ant + quantidade
+            produto.estoque_atual = saldo_post
+            produto.custo_medio = novo_custo
+
+            mov = MovimentacaoEstoque(
+                produto_id=produto.id,
+                usuario_id=usuario_id,
+                tipo=TipoMovimentacaoEstoque.ESTORNO_VENDA.value,
+                quantidade=quantidade,
+                saldo_anterior=saldo_ant,
+                saldo_posterior=saldo_post,
+                custo_unitario=custo_momento,
+                venda_id=venda_id,
+                motivo=f"Estorno da venda {codigo_venda}: {motivo}",
+            )
+            movimentacoes.append(self.repo.registrar_movimentacao(session, mov))
+
+        return movimentacoes
+
     # -------------------------------------------------------------------------
     # AUXILIARES PRIVADOS
     # -------------------------------------------------------------------------
