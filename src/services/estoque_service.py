@@ -544,6 +544,126 @@ class EstoqueService:
 
         return movimentacoes
 
+    def aplicar_saida_os_na_sessao(
+        self,
+        session: Session,
+        *,
+        usuario_id: uuid.UUID,
+        ordem_servico_id: uuid.UUID,
+        codigo_os: str,
+        itens: list[tuple[uuid.UUID, int]],
+    ) -> dict[uuid.UUID, Decimal]:
+        """
+        RN-OFI-03 / RN-EST-01 / RN-CAD-04:
+        Baixa imediata de peças unitárias (REVENDA) aplicadas em Ordem de Serviço (EM_MANUTENCAO).
+        Retorna mapa {produto_id: custo_unitario_momento} para congelar margem no BI.
+        """
+        if not itens:
+            return {}
+
+        # Consolida quantidades por produto caso haja mais de uma entrada pendente
+        agrupado: dict[uuid.UUID, int] = {}
+        for pid, qtd in itens:
+            agrupado[pid] = agrupado.get(pid, 0) + qtd
+
+        mapa_produtos = self.repo.buscar_produtos_para_atualizacao(
+            session, list(agrupado.keys())
+        )
+
+        for produto_id, quantidade_total in agrupado.items():
+            produto = mapa_produtos.get(produto_id)
+            if produto is None:
+                raise EntidadeNaoEncontradaError("Peça da OS não encontrada no estoque.")
+            if not produto.ativo:
+                raise RegraNegocioError(
+                    f"A peça '{produto.sku} — {produto.nome}' está inativa e não pode sair para manutenção."
+                )
+            if produto.tipo_item != TipoItem.REVENDA.value:
+                raise RegraNegocioError(
+                    f"O item '{produto.sku} — {produto.nome}' é um INSUMO_OFICINA e deve ser "
+                    "requisitado por embalagem fechada no módulo de Estoque (RN-EST-05 / RN-CAD-04)."
+                )
+            self._validar_saldo_disponivel(produto, quantidade_total)
+
+        custos_congelados: dict[uuid.UUID, Decimal] = {}
+        for produto_id, quantidade_total in agrupado.items():
+            produto = mapa_produtos[produto_id]
+            saldo_ant = produto.estoque_atual
+            saldo_post = saldo_ant - quantidade_total
+            custo_momento = produto.custo_medio.quantize(Decimal("0.01"))
+
+            produto.estoque_atual = saldo_post
+            custos_congelados[produto.id] = custo_momento
+
+            mov = MovimentacaoEstoque(
+                produto_id=produto.id,
+                usuario_id=usuario_id,
+                tipo=TipoMovimentacaoEstoque.SAIDA_OS.value,
+                quantidade=quantidade_total,
+                saldo_anterior=saldo_ant,
+                saldo_posterior=saldo_post,
+                custo_unitario=custo_momento,
+                ordem_servico_id=ordem_servico_id,
+                motivo=f"Aplicação de peça em bancada na OS {codigo_os}",
+            )
+            self.repo.registrar_movimentacao(session, mov)
+
+        return custos_congelados
+
+    def estornar_saida_os_na_sessao(
+        self,
+        session: Session,
+        *,
+        usuario_id: uuid.UUID,
+        ordem_servico_id: uuid.UUID,
+        codigo_os: str,
+        motivo: str,
+        itens: list[tuple[uuid.UUID, int, Decimal]],
+    ) -> list[MovimentacaoEstoque]:
+        """
+        RN-OFI-03 / RN-EST-02:
+        Recompõe no estoque as peças efetivamente baixadas de uma OS (cancelamento excepcional
+        ou devolução de peça durante manutenção), gravando ESTORNO_OS no livro-razão.
+        """
+        if not itens:
+            return []
+
+        mapa_produtos = self.repo.buscar_produtos_para_atualizacao(
+            session, [pid for pid, _, _ in itens]
+        )
+        movimentacoes: list[MovimentacaoEstoque] = []
+
+        for produto_id, quantidade, custo_momento in itens:
+            produto = mapa_produtos.get(produto_id)
+            if produto is None:
+                raise EntidadeNaoEncontradaError("Peça da OS não encontrada no estoque.")
+
+            saldo_ant = produto.estoque_atual
+            novo_custo = calcular_novo_custo_medio(
+                saldo_anterior=saldo_ant,
+                custo_medio_anterior=produto.custo_medio,
+                quantidade_entrada=quantidade,
+                custo_unitario_entrada=custo_momento,
+            )
+            saldo_post = saldo_ant + quantidade
+            produto.estoque_atual = saldo_post
+            produto.custo_medio = novo_custo
+
+            mov = MovimentacaoEstoque(
+                produto_id=produto.id,
+                usuario_id=usuario_id,
+                tipo=TipoMovimentacaoEstoque.ESTORNO_OS.value,
+                quantidade=quantidade,
+                saldo_anterior=saldo_ant,
+                saldo_posterior=saldo_post,
+                custo_unitario=custo_momento,
+                ordem_servico_id=ordem_servico_id,
+                motivo=f"Estorno de peça da OS {codigo_os}: {motivo}",
+            )
+            movimentacoes.append(self.repo.registrar_movimentacao(session, mov))
+
+        return movimentacoes
+
     # -------------------------------------------------------------------------
     # AUXILIARES PRIVADOS
     # -------------------------------------------------------------------------
