@@ -7,7 +7,8 @@ from typing import Optional
 from fpdf import FPDF
 from fpdf.enums import XPos, YPos
 
-from src.models.base import FormaPagamento, StatusFinanceiro, StatusVenda
+from src.models.base import FormaPagamento, StatusFinanceiro, StatusOS, StatusVenda
+from src.schemas.oficina import OrdemServicoDetalheDTO
 from src.schemas.vendas import VendaDetalheDTO
 from src.services.exceptions import RegraNegocioError
 from src.utils.formatadores import formatar_moeda_brl
@@ -475,6 +476,542 @@ def gerar_pdf_comprovante_venda(detalhe: VendaDetalheDTO) -> bytes:
                 new_x=XPos.LMARGIN,
                 new_y=YPos.NEXT,
             )
+
+    if detalhe.observacoes:
+        pdf.ln(3)
+        pdf.set_font("Helvetica", "B", 8)
+        pdf.cell(
+            182,
+            4.5,
+            sanitizar_texto_pdf("Observações:"),
+            new_x=XPos.LMARGIN,
+            new_y=YPos.NEXT,
+        )
+        pdf.set_font("Helvetica", "", 8)
+        pdf.multi_cell(
+            182,
+            4.5,
+            sanitizar_texto_pdf(detalhe.observacoes),
+            new_x=XPos.LMARGIN,
+            new_y=YPos.NEXT,
+        )
+
+    return bytes(pdf.output())
+
+
+def gerar_pdf_comprovante_os(detalhe: OrdemServicoDetalheDTO) -> bytes:
+    """
+    RN-OFI-05 / RN-GER-04 / RN-AUTH-02:
+    Gera em memória os bytes do Comprovante de Ordem de Serviço em PDF para OS ENTREGUE,
+    exibindo dados da bicicleta, serviços (SRV-...) e peças (SKU), sem UUIDs ou custos internos.
+    """
+    if detalhe.status != StatusOS.ENTREGUE.value:
+        raise RegraNegocioError(
+            "O comprovante oficial de Ordem de Serviço em PDF só está disponível para OS entregues."
+        )
+
+    pdf = _DocumentoHorizontePDF(
+        titulo_documento="COMPROVANTE DE ORDEM DE SERVIÇO",
+        codigo_documento=detalhe.codigo,
+    )
+    pdf.add_page()
+
+    # 1. Identificação do Cliente, Bicicleta e Equipe
+    pdf.set_fill_color(239, 236, 230)
+    pdf.set_text_color(24, 24, 22)
+    pdf.set_font("Helvetica", "B", 8.5)
+    pdf.cell(
+        182,
+        6,
+        sanitizar_texto_pdf("  DADOS DO CLIENTE, BICICLETA E ATENDIMENTO"),
+        fill=True,
+        new_x=XPos.LMARGIN,
+        new_y=YPos.NEXT,
+    )
+    pdf.ln(1.5)
+
+    pdf.set_font("Helvetica", "B", 8.5)
+    pdf.cell(28, 5, sanitizar_texto_pdf("Cliente:"), new_x=XPos.RIGHT, new_y=YPos.TOP)
+    pdf.set_font("Helvetica", "", 8.5)
+    pdf.cell(
+        63,
+        5,
+        _truncar(detalhe.cliente_nome, 36),
+        new_x=XPos.RIGHT,
+        new_y=YPos.TOP,
+    )
+    pdf.set_font("Helvetica", "B", 8.5)
+    pdf.cell(28, 5, sanitizar_texto_pdf("CPF / CNPJ:"), new_x=XPos.RIGHT, new_y=YPos.TOP)
+    pdf.set_font("Courier", "", 8.5)
+    pdf.cell(
+        63,
+        5,
+        sanitizar_texto_pdf(detalhe.cliente_documento or "Não informado"),
+        new_x=XPos.LMARGIN,
+        new_y=YPos.NEXT,
+    )
+
+    serie_str = detalhe.bicicleta_numero_serie or "Não informado"
+    pdf.set_font("Helvetica", "B", 8.5)
+    pdf.cell(28, 5, sanitizar_texto_pdf("Bicicleta:"), new_x=XPos.RIGHT, new_y=YPos.TOP)
+    pdf.set_font("Helvetica", "", 8.5)
+    pdf.cell(
+        63,
+        5,
+        _truncar(detalhe.bicicleta_descricao, 36),
+        new_x=XPos.RIGHT,
+        new_y=YPos.TOP,
+    )
+    pdf.set_font("Helvetica", "B", 8.5)
+    pdf.cell(28, 5, sanitizar_texto_pdf("Nº Série:"), new_x=XPos.RIGHT, new_y=YPos.TOP)
+    pdf.set_font("Courier", "", 8.5)
+    pdf.cell(
+        63,
+        5,
+        _truncar(serie_str, 28),
+        new_x=XPos.LMARGIN,
+        new_y=YPos.NEXT,
+    )
+
+    pdf.set_font("Helvetica", "B", 8.5)
+    pdf.cell(28, 5, sanitizar_texto_pdf("Mecânico:"), new_x=XPos.RIGHT, new_y=YPos.TOP)
+    pdf.set_font("Helvetica", "", 8.5)
+    pdf.cell(
+        63,
+        5,
+        _truncar(detalhe.mecanico_nome, 36),
+        new_x=XPos.RIGHT,
+        new_y=YPos.TOP,
+    )
+    pdf.set_font("Helvetica", "B", 8.5)
+    pdf.cell(28, 5, sanitizar_texto_pdf("Entregue em:"), new_x=XPos.RIGHT, new_y=YPos.TOP)
+    pdf.set_font("Helvetica", "", 8.5)
+    pdf.cell(
+        63,
+        5,
+        sanitizar_texto_pdf(_formatar_data_hora_br(detalhe.entregue_em)),
+        new_x=XPos.LMARGIN,
+        new_y=YPos.NEXT,
+    )
+
+    pdf.set_font("Helvetica", "B", 8.5)
+    pdf.cell(28, 5, sanitizar_texto_pdf("Entrada:"), new_x=XPos.RIGHT, new_y=YPos.TOP)
+    pdf.set_font("Helvetica", "", 8.5)
+    pdf.cell(
+        63,
+        5,
+        sanitizar_texto_pdf(_formatar_data_hora_br(detalhe.criado_em)),
+        new_x=XPos.RIGHT,
+        new_y=YPos.TOP,
+    )
+    pdf.set_font("Helvetica", "B", 8.5)
+    pdf.cell(28, 5, sanitizar_texto_pdf("Entregue por:"), new_x=XPos.RIGHT, new_y=YPos.TOP)
+    pdf.set_font("Helvetica", "", 8.5)
+    pdf.cell(
+        63,
+        5,
+        _truncar(detalhe.entregue_por_nome or "-", 36),
+        new_x=XPos.LMARGIN,
+        new_y=YPos.NEXT,
+    )
+
+    pdf.ln(2)
+    pdf.set_font("Helvetica", "B", 8)
+    pdf.cell(182, 4.5, sanitizar_texto_pdf("Relato do Cliente:"), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+    pdf.set_font("Helvetica", "", 8)
+    pdf.multi_cell(182, 4.5, sanitizar_texto_pdf(detalhe.problema_relatado), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+
+    if detalhe.diagnostico_tecnico:
+        pdf.ln(1)
+        pdf.set_font("Helvetica", "B", 8)
+        pdf.cell(
+            182,
+            4.5,
+            sanitizar_texto_pdf("Diagnóstico e Parecer Técnico:"),
+            new_x=XPos.LMARGIN,
+            new_y=YPos.NEXT,
+        )
+        pdf.set_font("Helvetica", "", 8)
+        pdf.multi_cell(
+            182,
+            4.5,
+            sanitizar_texto_pdf(detalhe.diagnostico_tecnico),
+            new_x=XPos.LMARGIN,
+            new_y=YPos.NEXT,
+        )
+
+    pdf.ln(3)
+
+    # 2. Tabela de Serviços Executados (Mão de Obra)
+    pdf.set_fill_color(239, 236, 230)
+    pdf.set_draw_color(201, 196, 185)
+    pdf.set_line_width(0.2)
+    pdf.set_font("Helvetica", "B", 8)
+
+    pdf.cell(
+        28,
+        6.5,
+        sanitizar_texto_pdf("Cód. Serviço"),
+        border="TB",
+        fill=True,
+        new_x=XPos.RIGHT,
+        new_y=YPos.TOP,
+    )
+    pdf.cell(
+        88,
+        6.5,
+        sanitizar_texto_pdf("Serviço Executado (Mão de Obra)"),
+        border="TB",
+        fill=True,
+        new_x=XPos.RIGHT,
+        new_y=YPos.TOP,
+    )
+    pdf.cell(
+        14,
+        6.5,
+        "Qtd.",
+        border="TB",
+        align="R",
+        fill=True,
+        new_x=XPos.RIGHT,
+        new_y=YPos.TOP,
+    )
+    pdf.cell(
+        26,
+        6.5,
+        sanitizar_texto_pdf("Preço Unit."),
+        border="TB",
+        align="R",
+        fill=True,
+        new_x=XPos.RIGHT,
+        new_y=YPos.TOP,
+    )
+    pdf.cell(
+        26,
+        6.5,
+        "Subtotal",
+        border="TB",
+        align="R",
+        fill=True,
+        new_x=XPos.LMARGIN,
+        new_y=YPos.NEXT,
+    )
+
+    pdf.set_draw_color(223, 219, 210)
+    for srv in detalhe.servicos:
+        desc_srv = srv.servico_nome
+        if srv.observacao:
+            desc_srv = f"{desc_srv} ({srv.observacao})"
+        pdf.set_font("Courier", "", 8)
+        pdf.cell(
+            28,
+            6,
+            _truncar(srv.servico_codigo, 16),
+            border="B",
+            new_x=XPos.RIGHT,
+            new_y=YPos.TOP,
+        )
+        pdf.set_font("Helvetica", "", 8)
+        pdf.cell(
+            88,
+            6,
+            _truncar(desc_srv, 50),
+            border="B",
+            new_x=XPos.RIGHT,
+            new_y=YPos.TOP,
+        )
+        pdf.set_font("Courier", "", 8)
+        pdf.cell(
+            14,
+            6,
+            str(srv.quantidade),
+            border="B",
+            align="R",
+            new_x=XPos.RIGHT,
+            new_y=YPos.TOP,
+        )
+        pdf.cell(
+            26,
+            6,
+            sanitizar_texto_pdf(formatar_moeda_brl(srv.preco_unitario)),
+            border="B",
+            align="R",
+            new_x=XPos.RIGHT,
+            new_y=YPos.TOP,
+        )
+        pdf.cell(
+            26,
+            6,
+            sanitizar_texto_pdf(formatar_moeda_brl(srv.subtotal)),
+            border="B",
+            align="R",
+            new_x=XPos.LMARGIN,
+            new_y=YPos.NEXT,
+        )
+
+    # 3. Tabela de Peças Aplicadas (se houver)
+    if detalhe.pecas:
+        pdf.ln(3)
+        pdf.set_fill_color(239, 236, 230)
+        pdf.set_draw_color(201, 196, 185)
+        pdf.set_font("Helvetica", "B", 8)
+
+        pdf.cell(28, 6.5, "SKU", border="TB", fill=True, new_x=XPos.RIGHT, new_y=YPos.TOP)
+        pdf.cell(
+            76,
+            6.5,
+            sanitizar_texto_pdf("Peça Aplicada"),
+            border="TB",
+            fill=True,
+            new_x=XPos.RIGHT,
+            new_y=YPos.TOP,
+        )
+        pdf.cell(
+            12,
+            6.5,
+            "Un.",
+            border="TB",
+            align="C",
+            fill=True,
+            new_x=XPos.RIGHT,
+            new_y=YPos.TOP,
+        )
+        pdf.cell(
+            14,
+            6.5,
+            "Qtd.",
+            border="TB",
+            align="R",
+            fill=True,
+            new_x=XPos.RIGHT,
+            new_y=YPos.TOP,
+        )
+        pdf.cell(
+            26,
+            6.5,
+            sanitizar_texto_pdf("Preço Unit."),
+            border="TB",
+            align="R",
+            fill=True,
+            new_x=XPos.RIGHT,
+            new_y=YPos.TOP,
+        )
+        pdf.cell(
+            26,
+            6.5,
+            "Subtotal",
+            border="TB",
+            align="R",
+            fill=True,
+            new_x=XPos.LMARGIN,
+            new_y=YPos.NEXT,
+        )
+
+        pdf.set_draw_color(223, 219, 210)
+        for p in detalhe.pecas:
+            pdf.set_font("Courier", "", 8)
+            pdf.cell(
+                28,
+                6,
+                _truncar(p.produto_sku, 16),
+                border="B",
+                new_x=XPos.RIGHT,
+                new_y=YPos.TOP,
+            )
+            pdf.set_font("Helvetica", "", 8)
+            pdf.cell(
+                76,
+                6,
+                _truncar(p.produto_nome, 44),
+                border="B",
+                new_x=XPos.RIGHT,
+                new_y=YPos.TOP,
+            )
+            pdf.cell(
+                12,
+                6,
+                _truncar(p.produto_unidade, 5),
+                border="B",
+                align="C",
+                new_x=XPos.RIGHT,
+                new_y=YPos.TOP,
+            )
+            pdf.set_font("Courier", "", 8)
+            pdf.cell(
+                14,
+                6,
+                str(p.quantidade),
+                border="B",
+                align="R",
+                new_x=XPos.RIGHT,
+                new_y=YPos.TOP,
+            )
+            pdf.cell(
+                26,
+                6,
+                sanitizar_texto_pdf(formatar_moeda_brl(p.preco_unitario)),
+                border="B",
+                align="R",
+                new_x=XPos.RIGHT,
+                new_y=YPos.TOP,
+            )
+            pdf.cell(
+                26,
+                6,
+                sanitizar_texto_pdf(formatar_moeda_brl(p.subtotal)),
+                border="B",
+                align="R",
+                new_x=XPos.LMARGIN,
+                new_y=YPos.NEXT,
+            )
+
+    pdf.ln(3)
+
+    # 4. Quadro de Totais da Ordem de Serviço
+    pdf.set_font("Helvetica", "", 8.5)
+    pdf.cell(118, 5.5, "", new_x=XPos.RIGHT, new_y=YPos.TOP)
+    pdf.cell(
+        38,
+        5.5,
+        sanitizar_texto_pdf("Total de Serviços:"),
+        align="R",
+        new_x=XPos.RIGHT,
+        new_y=YPos.TOP,
+    )
+    pdf.set_font("Courier", "", 8.5)
+    pdf.cell(
+        26,
+        5.5,
+        sanitizar_texto_pdf(formatar_moeda_brl(detalhe.valor_servicos)),
+        align="R",
+        new_x=XPos.LMARGIN,
+        new_y=YPos.NEXT,
+    )
+
+    pdf.set_font("Helvetica", "", 8.5)
+    pdf.cell(118, 5.5, "", new_x=XPos.RIGHT, new_y=YPos.TOP)
+    pdf.cell(
+        38,
+        5.5,
+        sanitizar_texto_pdf("Total de Peças:"),
+        align="R",
+        new_x=XPos.RIGHT,
+        new_y=YPos.TOP,
+    )
+    pdf.set_font("Courier", "", 8.5)
+    pdf.cell(
+        26,
+        5.5,
+        sanitizar_texto_pdf(formatar_moeda_brl(detalhe.valor_pecas)),
+        align="R",
+        new_x=XPos.LMARGIN,
+        new_y=YPos.NEXT,
+    )
+
+    if detalhe.desconto > Decimal("0.00"):
+        perc_str = f"{detalhe.percentual_desconto:.2f}".replace(".", ",")
+        pdf.set_font("Helvetica", "", 8.5)
+        pdf.cell(118, 5.5, "", new_x=XPos.RIGHT, new_y=YPos.TOP)
+        pdf.cell(
+            38,
+            5.5,
+            sanitizar_texto_pdf(f"Desconto ({perc_str}%):"),
+            align="R",
+            new_x=XPos.RIGHT,
+            new_y=YPos.TOP,
+        )
+        pdf.set_font("Courier", "", 8.5)
+        pdf.cell(
+            26,
+            5.5,
+            sanitizar_texto_pdf(f"- {formatar_moeda_brl(detalhe.desconto)}"),
+            align="R",
+            new_x=XPos.LMARGIN,
+            new_y=YPos.NEXT,
+        )
+
+    pdf.set_font("Helvetica", "B", 10)
+    pdf.cell(130, 7, "", new_x=XPos.RIGHT, new_y=YPos.TOP)
+    pdf.cell(
+        26,
+        7,
+        "TOTAL FINAL:",
+        border="T",
+        align="R",
+        new_x=XPos.RIGHT,
+        new_y=YPos.TOP,
+    )
+    pdf.set_font("Courier", "B", 10)
+    pdf.cell(
+        26,
+        7,
+        sanitizar_texto_pdf(formatar_moeda_brl(detalhe.valor_total)),
+        border="T",
+        align="R",
+        new_x=XPos.LMARGIN,
+        new_y=YPos.NEXT,
+    )
+
+    pdf.ln(3)
+
+    # 5. Condição de Pagamento e Parcelas
+    forma_rotulo = ROTULOS_FORMA_PAGAMENTO_PT.get(
+        detalhe.forma_pagamento or "", detalhe.forma_pagamento or "-"
+    )
+    pdf.set_fill_color(239, 236, 230)
+    pdf.set_font("Helvetica", "B", 8.5)
+    pdf.cell(
+        182,
+        6,
+        sanitizar_texto_pdf(
+            f"  CONDIÇÃO DE PAGAMENTO: {forma_rotulo.upper()} ({detalhe.numero_parcelas}x)"
+        ),
+        fill=True,
+        new_x=XPos.LMARGIN,
+        new_y=YPos.NEXT,
+    )
+    pdf.ln(1.5)
+
+    parcelas_ativas = [
+        p for p in detalhe.parcelas if p.status != StatusFinanceiro.CANCELADO.value
+    ]
+    for p in parcelas_ativas:
+        sit = (
+            f"Liquidado em {_formatar_data_br(p.data_pagamento)}"
+            if p.status == StatusFinanceiro.PAGO.value
+            else "A vencer"
+        )
+        pdf.set_font("Courier", "", 8)
+        pdf.cell(
+            32,
+            5,
+            sanitizar_texto_pdf(f"Parcela {p.numero_parcela}/{p.total_parcelas}"),
+            new_x=XPos.RIGHT,
+            new_y=YPos.TOP,
+        )
+        pdf.cell(
+            48,
+            5,
+            sanitizar_texto_pdf(f"Venc.: {_formatar_data_br(p.data_vencimento)}"),
+            new_x=XPos.RIGHT,
+            new_y=YPos.TOP,
+        )
+        pdf.cell(
+            38,
+            5,
+            sanitizar_texto_pdf(formatar_moeda_brl(p.valor_original)),
+            align="R",
+            new_x=XPos.RIGHT,
+            new_y=YPos.TOP,
+        )
+        pdf.set_font("Helvetica", "", 8)
+        pdf.cell(
+            64,
+            5,
+            sanitizar_texto_pdf(f"   {sit}"),
+            new_x=XPos.LMARGIN,
+            new_y=YPos.NEXT,
+        )
 
     if detalhe.observacoes:
         pdf.ln(3)
