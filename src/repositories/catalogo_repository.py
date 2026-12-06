@@ -246,6 +246,23 @@ class ServicoRepository:
             itens=itens, total=total, pagina=pag_efetiva, tamanho_pagina=tam
         )
 
+    def buscar_rapido_ativos(
+        self,
+        session: Session,
+        *,
+        busca: Optional[str] = None,
+        limite: int = 20,
+    ) -> list[Servico]:
+        """Retorna até `limite` serviços ativos para seletores da bancada (LIMIT 20)."""
+        filtros = self._montar_filtros(busca=busca, apenas_ativos=True)
+        stmt = (
+            select(Servico)
+            .where(*filtros)
+            .order_by(Servico.nome.asc())
+            .limit(max(1, limite))
+        )
+        return list(session.scalars(stmt).all())
+
     def salvar(self, session: Session, servico: Servico) -> Servico:
         session.add(servico)
         session.flush()

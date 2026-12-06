@@ -369,6 +369,20 @@ class CatalogoService:
             tamanho_pagina=tamanho_pagina,
         )
 
+    def buscar_servicos_rapido(
+        self,
+        session: Session,
+        ator: Usuario,
+        *,
+        busca: Optional[str] = None,
+        limite: int = 20,
+    ) -> list[Servico]:
+        """Busca rápida (LIMIT 20) de serviços ativos para vinculação em Ordens de Serviço."""
+        resolver_ator_autorizado(session, ator)
+        return self.srv_repo.buscar_rapido_ativos(
+            session, busca=busca, limite=limite
+        )
+
     def criar_servico(
         self,
         session: Session,
