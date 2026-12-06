@@ -14,7 +14,7 @@ from src.ui.session import (
 from src.ui.theme import aplicar_tema
 
 st.set_page_config(
-    page_title="Horizonte Bikes — ERP",
+    page_title="Horizonte Bikes",
     layout="wide",
     initial_sidebar_state="expanded",
 )
