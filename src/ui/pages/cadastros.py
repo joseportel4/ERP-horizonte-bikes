@@ -106,6 +106,7 @@ def modal_cliente(ator: Usuario, cliente_atual: Optional[Cliente] = None) -> Non
     if st.button(
         "Salvar alterações" if edicao else "Cadastrar cliente",
         type="primary",
+        icon=":material/save:" if edicao else ":material/person_add:",
         use_container_width=True,
     ):
         try:
@@ -142,9 +143,11 @@ def modal_bicicleta(
     cliente_id_escolhido: Optional[uuid.UUID] = None
 
     if cliente_fixo is not None:
-        st.caption("PROPRIETÁRIO VINCULADO")
         st.markdown(
-            f"**{cliente_fixo.nome}** · <span class='hb-mono'>{cliente_fixo.cpf_cnpj or 'Sem doc.'}</span>",
+            f'<div class="hb-context-bar">'
+            f"Proprietário vinculado: <b>{cliente_fixo.nome}</b> · "
+            f'<span class="hb-mono">{cliente_fixo.cpf_cnpj or "Sem doc."}</span>'
+            f"</div>",
             unsafe_allow_html=True,
         )
         cliente_id_escolhido = cliente_fixo.id
@@ -215,6 +218,7 @@ def modal_bicicleta(
     if st.button(
         "Salvar bicicleta" if edicao else "Vincular bicicleta",
         type="primary",
+        icon=":material/save:" if edicao else ":material/pedal_bike:",
         use_container_width=True,
     ):
         try:
@@ -244,16 +248,19 @@ def modal_bicicleta(
 
 @st.dialog("Categorias de Produto", width="large")
 def modal_categorias(ator: Usuario, categorias: list[CategoriaProduto]) -> None:
-    rotulo_secao("Nova categoria")
-    c_nome, c_desc, c_btn = st.columns([2, 3, 1.5])
+    rotulo_secao("Nova categoria", icone="category")
+    c_nome, c_desc, c_btn = st.columns([2, 3, 1.5], vertical_alignment="bottom")
     with c_nome:
         novo_nome = st.text_input("Nome *", key="cat_novo_nome")
     with c_desc:
         nova_desc = st.text_input("Descrição", key="cat_nova_desc")
     with c_btn:
-        st.write("")
-        st.write("")
-        criar = st.button("Adicionar", type="primary", use_container_width=True)
+        criar = st.button(
+            "Adicionar",
+            type="primary",
+            icon=":material/add_circle:",
+            use_container_width=True,
+        )
 
     if criar:
         try:
@@ -266,7 +273,7 @@ def modal_categorias(ator: Usuario, categorias: list[CategoriaProduto]) -> None:
             st.error(_extrair_mensagem_erro(exc))
 
     if categorias:
-        rotulo_secao("Categorias cadastradas")
+        rotulo_secao("Categorias cadastradas", icone="list_alt")
         df_cat = pd.DataFrame(
             [
                 {
@@ -284,12 +291,23 @@ def modal_categorias(ator: Usuario, categorias: list[CategoriaProduto]) -> None:
         )
         if idx_cat is not None:
             alvo = categorias[idx_cat]
-            c_info, c_acao = st.columns([3.5, 1.5])
+            c_info, c_acao = st.columns([3.5, 1.5], vertical_alignment="center")
             with c_info:
-                st.markdown(f"Selecionada: **{alvo.nome}**")
+                st.markdown(
+                    f'<div class="hb-context-bar">Selecionada: <b>{alvo.nome}</b></div>',
+                    unsafe_allow_html=True,
+                )
             with c_acao:
                 txt_btn = "Inativar" if alvo.ativo else "Reativar"
-                if st.button(txt_btn, type="secondary", use_container_width=True):
+                ico_btn = (
+                    ":material/block:" if alvo.ativo else ":material/check_circle:"
+                )
+                if st.button(
+                    txt_btn,
+                    type="secondary",
+                    icon=ico_btn,
+                    use_container_width=True,
+                ):
                     try:
                         SessionLocal = get_session_factory()
                         with SessionLocal() as session:
@@ -333,7 +351,9 @@ def modal_produto(
             if edicao and produto_atual
             else 0
         )
-        tipo_escolhido = st.selectbox("Natureza do item *", options=opcoes_tipo, index=idx_tipo)
+        tipo_escolhido = st.selectbox(
+            "Natureza do item *", options=opcoes_tipo, index=idx_tipo
+        )
     with c3:
         cat_nome = st.selectbox("Categoria *", options=nomes_cat, index=idx_cat)
 
@@ -388,12 +408,13 @@ def modal_produto(
     )
 
     st.caption(
-        "Nota: saldo atual e custo médio são controlados exclusivamente pelos módulos de Compras e Estoque."
+        ":material/info: Saldo atual e custo médio são controlados exclusivamente pelos módulos de Compras e Estoque."
     )
 
     if st.button(
         "Salvar alterações" if edicao else "Cadastrar item",
         type="primary",
+        icon=":material/save:" if edicao else ":material/add_box:",
         use_container_width=True,
     ):
         try:
@@ -468,6 +489,7 @@ def modal_servico(ator: Usuario, servico_atual: Optional[Servico] = None) -> Non
     if st.button(
         "Salvar serviço" if edicao else "Cadastrar serviço",
         type="primary",
+        icon=":material/save:" if edicao else ":material/handyman:",
         use_container_width=True,
     ):
         try:
@@ -517,19 +539,25 @@ def modal_fornecedor(
     with c3:
         nome_fantasia = st.text_input(
             "Nome fantasia",
-            value=(fornecedor_atual.nome_fantasia or "") if edicao and fornecedor_atual else "",
+            value=(fornecedor_atual.nome_fantasia or "")
+            if edicao and fornecedor_atual
+            else "",
         )
     with c4:
         contato_nome = st.text_input(
             "Pessoa de contato",
-            value=(fornecedor_atual.contato_nome or "") if edicao and fornecedor_atual else "",
+            value=(fornecedor_atual.contato_nome or "")
+            if edicao and fornecedor_atual
+            else "",
         )
 
     c5, c6 = st.columns(2)
     with c5:
         telefone = st.text_input(
             "Telefone",
-            value=(fornecedor_atual.telefone or "") if edicao and fornecedor_atual else "",
+            value=(fornecedor_atual.telefone or "")
+            if edicao and fornecedor_atual
+            else "",
         )
     with c6:
         email = st.text_input(
@@ -539,13 +567,16 @@ def modal_fornecedor(
 
     observacoes = st.text_area(
         "Observações comerciais / Prazo",
-        value=(fornecedor_atual.observacoes or "") if edicao and fornecedor_atual else "",
+        value=(fornecedor_atual.observacoes or "")
+        if edicao and fornecedor_atual
+        else "",
         height=68,
     )
 
     if st.button(
         "Salvar fornecedor" if edicao else "Cadastrar fornecedor",
         type="primary",
+        icon=":material/save:" if edicao else ":material/domain_add:",
         use_container_width=True,
     ):
         try:
@@ -579,51 +610,65 @@ def render_aba_clientes_bikes(ator: Usuario) -> None:
     pode_gerenciar_cli = tem_permissao(ator, AcaoPermissao.GERENCIAR_CLIENTES_BIKES)
     pode_cadastrar_bike = tem_permissao(ator, AcaoPermissao.CADASTRAR_BIKE_OFICINA)
 
-    c_busca, c_status, c_btn_cli, c_btn_bike = st.columns([3.5, 1.5, 1.6, 1.6])
-    with c_busca:
-        busca = st.text_input(
-            "Buscar cliente",
-            placeholder="Nome, CPF/CNPJ ou telefone...",
-            key="busca_clientes",
-            label_visibility="collapsed",
+    with st.container(border=True):
+        c_busca, c_status, c_btn_cli, c_btn_bike = st.columns(
+            [3.5, 1.4, 1.6, 1.6], vertical_alignment="center"
         )
-    with c_status:
-        exibir_inativos = st.checkbox("Incluir inativos", value=False, key="inativos_cli")
+        with c_busca:
+            busca = st.text_input(
+                "Buscar cliente",
+                placeholder="Nome, CPF/CNPJ ou telefone...",
+                key="busca_clientes",
+                label_visibility="collapsed",
+            )
+        with c_status:
+            exibir_inativos = st.checkbox(
+                "Incluir inativos", value=False, key="inativos_cli"
+            )
 
-    chave_pag = "pag_clientes"
-    pagina = obter_pagina_atual(chave_pag, f"{busca}|{exibir_inativos}")
+        chave_pag = "pag_clientes"
+        pagina = obter_pagina_atual(chave_pag, f"{busca}|{exibir_inativos}")
 
-    SessionLocal = get_session_factory()
-    svc = ClienteService()
-    with SessionLocal() as session:
-        res = svc.listar_clientes_paginado(
-            session,
-            ator,
-            busca=busca,
-            apenas_ativos=not exibir_inativos,
-            pagina=pagina,
-            tamanho_pagina=TAMANHO_PAGINA,
-        )
-        existe_algum_ativo = len(svc.buscar_clientes_rapido(session, ator, limite=1)) > 0
+        SessionLocal = get_session_factory()
+        svc = ClienteService()
+        with SessionLocal() as session:
+            res = svc.listar_clientes_paginado(
+                session,
+                ator,
+                busca=busca,
+                apenas_ativos=not exibir_inativos,
+                pagina=pagina,
+                tamanho_pagina=TAMANHO_PAGINA,
+            )
+            existe_algum_ativo = (
+                len(svc.buscar_clientes_rapido(session, ator, limite=1)) > 0
+            )
 
-    with c_btn_cli:
-        if pode_gerenciar_cli:
-            if st.button("Novo cliente", type="primary", use_container_width=True):
-                modal_cliente(ator)
-    with c_btn_bike:
-        if pode_cadastrar_bike:
-            if st.button(
-                "Nova bicicleta",
-                type="secondary" if pode_gerenciar_cli else "primary",
-                use_container_width=True,
-                disabled=not existe_algum_ativo,
-            ):
-                modal_bicicleta(ator)
+        with c_btn_cli:
+            if pode_gerenciar_cli:
+                if st.button(
+                    "Novo cliente",
+                    type="primary",
+                    icon=":material/person_add:",
+                    use_container_width=True,
+                ):
+                    modal_cliente(ator)
+        with c_btn_bike:
+            if pode_cadastrar_bike:
+                if st.button(
+                    "Nova bicicleta",
+                    type="secondary" if pode_gerenciar_cli else "primary",
+                    icon=":material/pedal_bike:",
+                    use_container_width=True,
+                    disabled=not existe_algum_ativo,
+                ):
+                    modal_bicicleta(ator)
 
     if not res.itens:
         estado_vazio(
             "Nenhum cliente encontrado",
             "Ajuste os filtros de busca ou cadastre o primeiro cliente.",
+            icone="group_off",
         )
         return
 
@@ -658,25 +703,39 @@ def render_aba_clientes_bikes(ator: Usuario) -> None:
         return
 
     cliente_foco = res.itens[idx_cli]
-    rotulo_secao("Cliente selecionado e frota de bicicletas")
+    rotulo_secao("Cliente selecionado e frota de bicicletas", icone="directions_bike")
+    st.markdown(
+        f'<div class="hb-context-bar">'
+        f"Cliente em foco: <b>{cliente_foco.nome}</b> · "
+        f'<span class="hb-mono">{cliente_foco.cpf_cnpj or "Sem doc."}</span> · '
+        f"Telefone: <b>{cliente_foco.telefone or '—'}</b> · "
+        f"Status: <b>{'Ativo' if cliente_foco.ativo else 'Inativo'}</b>"
+        f"</div>",
+        unsafe_allow_html=True,
+    )
 
-    c_info, c_edit_cli, c_toggle_cli, c_add_bike = st.columns([4, 1.5, 1.5, 1.8])
-    with c_info:
-        st.caption("CLIENTE EM FOCO")
-        st.markdown(
-            f"**{cliente_foco.nome}** · <span class='hb-mono'>{cliente_foco.cpf_cnpj or 'Sem doc.'}</span>",
-            unsafe_allow_html=True,
-        )
+    c_edit_cli, c_toggle_cli, c_add_bike, _esp_cli = st.columns([1.8, 1.8, 2.2, 4.2])
     with c_edit_cli:
         if pode_gerenciar_cli:
-            if st.button("Editar cliente", type="secondary", use_container_width=True):
+            if st.button(
+                "Editar cliente",
+                type="secondary",
+                icon=":material/edit:",
+                use_container_width=True,
+            ):
                 modal_cliente(ator, cliente_foco)
     with c_toggle_cli:
         if pode_gerenciar_cli:
             txt_st = "Inativar" if cliente_foco.ativo else "Reativar"
+            ico_st = (
+                ":material/person_off:"
+                if cliente_foco.ativo
+                else ":material/how_to_reg:"
+            )
             if st.button(
                 txt_st,
                 type="secondary",
+                icon=ico_st,
                 use_container_width=True,
                 key="btn_toggle_cli",
             ):
@@ -691,7 +750,10 @@ def render_aba_clientes_bikes(ator: Usuario) -> None:
     with c_add_bike:
         if pode_cadastrar_bike and cliente_foco.ativo:
             if st.button(
-                "Vincular bicicleta", type="primary", use_container_width=True
+                "Vincular bicicleta",
+                type="primary",
+                icon=":material/pedal_bike:",
+                use_container_width=True,
             ):
                 modal_bicicleta(ator, cliente_fixo=cliente_foco)
 
@@ -703,6 +765,7 @@ def render_aba_clientes_bikes(ator: Usuario) -> None:
         estado_vazio(
             "Sem bicicletas vinculadas",
             f"O cliente '{cliente_foco.nome}' ainda não possui bicicletas cadastradas.",
+            icone="pedal_bike",
         )
         return
 
@@ -727,19 +790,21 @@ def render_aba_clientes_bikes(ator: Usuario) -> None:
     )
     if idx_bike is not None:
         bike_foco = bikes[idx_bike]
-        cb_info, cb_edit, cb_status = st.columns([4.5, 1.8, 1.8])
-        with cb_info:
-            st.caption("BICICLETA SELECIONADA")
-            st.markdown(
-                f"**{bike_foco.marca} {bike_foco.modelo}** · "
-                f"<span class='hb-mono'>{bike_foco.numero_serie or 'Sem série'}</span>",
-                unsafe_allow_html=True,
-            )
+        st.markdown(
+            f'<div class="hb-context-bar">'
+            f"Bicicleta selecionada: <b>{bike_foco.marca} {bike_foco.modelo}</b> · "
+            f'Série: <span class="hb-mono">{bike_foco.numero_serie or "Sem série"}</span> · '
+            f"Aro: <b>{bike_foco.aro or '—'}</b>"
+            f"</div>",
+            unsafe_allow_html=True,
+        )
+        cb_edit, cb_status, _esp_bike = st.columns([2.2, 2.2, 5.6])
         with cb_edit:
             if pode_cadastrar_bike:
                 if st.button(
                     "Editar bicicleta",
                     type="primary" if not pode_gerenciar_cli else "secondary",
+                    icon=":material/edit:",
                     use_container_width=True,
                 ):
                     modal_bicicleta(
@@ -748,7 +813,15 @@ def render_aba_clientes_bikes(ator: Usuario) -> None:
         with cb_status:
             if pode_gerenciar_cli:
                 txt_b = "Inativar bike" if bike_foco.ativo else "Reativar bike"
-                if st.button(txt_b, type="secondary", use_container_width=True):
+                ico_b = (
+                    ":material/block:" if bike_foco.ativo else ":material/check_circle:"
+                )
+                if st.button(
+                    txt_b,
+                    type="secondary",
+                    icon=ico_b,
+                    use_container_width=True,
+                ):
                     try:
                         with SessionLocal() as session:
                             svc.alterar_status_bicicleta(
@@ -769,48 +842,59 @@ def render_aba_produtos(ator: Usuario) -> None:
         todas_categorias = svc.listar_categorias(session, ator, apenas_ativas=False)
         categorias_ativas = [c for c in todas_categorias if c.ativo]
 
-    c_busca, c_cat, c_tipo, c_inat, c_btn_novo, c_btn_cat = st.columns(
-        [2.6, 1.8, 1.5, 1.3, 1.4, 1.4]
-    )
-    with c_busca:
-        busca = st.text_input(
-            "Buscar item",
-            placeholder="SKU, nome ou localização...",
-            key="busca_prod",
-            label_visibility="collapsed",
+    with st.container(border=True):
+        c_busca, c_cat, c_tipo, c_inat, c_btn_novo, c_btn_cat = st.columns(
+            [2.5, 1.8, 1.5, 1.2, 1.5, 1.5], vertical_alignment="center"
         )
-    with c_cat:
-        op_cat: dict[str, Optional[uuid.UUID]] = {"Todas as categorias": None}
-        for c in todas_categorias:
-            op_cat[c.nome] = c.id
-        cat_escolhida = st.selectbox(
-            "Categoria",
-            options=list(op_cat.keys()),
-            label_visibility="collapsed",
-            key="filtro_cat_prod",
-        )
-    with c_tipo:
-        op_tipo: dict[str, Optional[str]] = {
-            "Todos os tipos": None,
-            "Revenda / Peça": TipoItem.REVENDA.value,
-            "Insumo Oficina": TipoItem.INSUMO_OFICINA.value,
-        }
-        tipo_escolhido = st.selectbox(
-            "Tipo",
-            options=list(op_tipo.keys()),
-            label_visibility="collapsed",
-            key="filtro_tipo_prod",
-        )
-    with c_inat:
-        exibir_inativos = st.checkbox("Inativos", value=False, key="inativos_prod")
-    with c_btn_novo:
-        if pode_editar:
-            if st.button("Novo item", type="primary", use_container_width=True):
-                modal_produto(ator, categorias_ativas)
-    with c_btn_cat:
-        if pode_editar:
-            if st.button("Categorias", type="secondary", use_container_width=True):
-                modal_categorias(ator, todas_categorias)
+        with c_busca:
+            busca = st.text_input(
+                "Buscar item",
+                placeholder="SKU, nome ou localização...",
+                key="busca_prod",
+                label_visibility="collapsed",
+            )
+        with c_cat:
+            op_cat: dict[str, Optional[uuid.UUID]] = {"Todas as categorias": None}
+            for c in todas_categorias:
+                op_cat[c.nome] = c.id
+            cat_escolhida = st.selectbox(
+                "Categoria",
+                options=list(op_cat.keys()),
+                label_visibility="collapsed",
+                key="filtro_cat_prod",
+            )
+        with c_tipo:
+            op_tipo: dict[str, Optional[str]] = {
+                "Todos os tipos": None,
+                "Revenda / Peça": TipoItem.REVENDA.value,
+                "Insumo Oficina": TipoItem.INSUMO_OFICINA.value,
+            }
+            tipo_escolhido = st.selectbox(
+                "Tipo",
+                options=list(op_tipo.keys()),
+                label_visibility="collapsed",
+                key="filtro_tipo_prod",
+            )
+        with c_inat:
+            exibir_inativos = st.checkbox("Inativos", value=False, key="inativos_prod")
+        with c_btn_novo:
+            if pode_editar:
+                if st.button(
+                    "Novo item",
+                    type="primary",
+                    icon=":material/add_box:",
+                    use_container_width=True,
+                ):
+                    modal_produto(ator, categorias_ativas)
+        with c_btn_cat:
+            if pode_editar:
+                if st.button(
+                    "Categorias",
+                    type="secondary",
+                    icon=":material/category:",
+                    use_container_width=True,
+                ):
+                    modal_categorias(ator, todas_categorias)
 
     chave_pag = "pag_produtos"
     pagina = obter_pagina_atual(
@@ -833,6 +917,7 @@ def render_aba_produtos(ator: Usuario) -> None:
         estado_vazio(
             "Nenhum item encontrado no catálogo",
             "Ajuste os filtros selecionados ou cadastre um novo produto/insumo.",
+            icone="inventory_2",
         )
         return
 
@@ -880,24 +965,37 @@ def render_aba_produtos(ator: Usuario) -> None:
 
     if pode_editar and idx_prod is not None:
         prod_foco = res.itens[idx_prod]
-        rotulo_secao("Ações no item selecionado")
-        cp_info, cp_ed, cp_st = st.columns([5, 1.5, 1.5])
-        with cp_info:
-            st.caption("ITEM SELECIONADO")
-            st.markdown(
-                f"<span class='hb-mono'>{prod_foco.sku}</span> · **{prod_foco.nome}**",
-                unsafe_allow_html=True,
-            )
+        rotulo_secao("Ações no item selecionado", icone="inventory_2")
+        st.markdown(
+            f'<div class="hb-context-bar">'
+            f'Item selecionado: <span class="hb-mono"><b>{prod_foco.sku}</b></span> · '
+            f"<b>{prod_foco.nome}</b> · Categoria: <b>{prod_foco.categoria_nome}</b>"
+            f"</div>",
+            unsafe_allow_html=True,
+        )
+        cp_ed, cp_st, _esp_p = st.columns([2.0, 2.0, 6.0])
         with cp_ed:
-            if st.button("Editar item", type="primary", use_container_width=True):
+            if st.button(
+                "Editar item",
+                type="primary",
+                icon=":material/edit:",
+                use_container_width=True,
+            ):
                 cats_modal = categorias_ativas
                 if not any(c.id == prod_foco.categoria_id for c in cats_modal):
                     cats_modal = todas_categorias
                 modal_produto(ator, cats_modal, produto_atual=prod_foco)
         with cp_st:
             txt_p = "Inativar" if prod_foco.ativo else "Reativar"
+            ico_p = (
+                ":material/block:" if prod_foco.ativo else ":material/check_circle:"
+            )
             if st.button(
-                txt_p, type="secondary", use_container_width=True, key="btn_st_prod"
+                txt_p,
+                type="secondary",
+                icon=ico_p,
+                use_container_width=True,
+                key="btn_st_prod",
             ):
                 try:
                     with SessionLocal() as session:
@@ -912,20 +1010,30 @@ def render_aba_produtos(ator: Usuario) -> None:
 def render_aba_servicos(ator: Usuario) -> None:
     pode_editar = tem_permissao(ator, AcaoPermissao.GERENCIAR_CATALOGO_FORNECEDORES)
 
-    c_busca, c_inat, c_btn = st.columns([4.5, 1.5, 1.8])
-    with c_busca:
-        busca = st.text_input(
-            "Buscar serviço",
-            placeholder="Código ou nome do serviço...",
-            key="busca_srv",
-            label_visibility="collapsed",
+    with st.container(border=True):
+        c_busca, c_inat, c_btn = st.columns(
+            [4.5, 1.5, 1.8], vertical_alignment="center"
         )
-    with c_inat:
-        exibir_inativos = st.checkbox("Incluir inativos", value=False, key="inativos_srv")
-    with c_btn:
-        if pode_editar:
-            if st.button("Novo serviço", type="primary", use_container_width=True):
-                modal_servico(ator)
+        with c_busca:
+            busca = st.text_input(
+                "Buscar serviço",
+                placeholder="Código ou nome do serviço...",
+                key="busca_srv",
+                label_visibility="collapsed",
+            )
+        with c_inat:
+            exibir_inativos = st.checkbox(
+                "Incluir inativos", value=False, key="inativos_srv"
+            )
+        with c_btn:
+            if pode_editar:
+                if st.button(
+                    "Novo serviço",
+                    type="primary",
+                    icon=":material/add_circle:",
+                    use_container_width=True,
+                ):
+                    modal_servico(ator)
 
     chave_pag = "pag_servicos"
     pagina = obter_pagina_atual(chave_pag, f"{busca}|{exibir_inativos}")
@@ -946,6 +1054,7 @@ def render_aba_servicos(ator: Usuario) -> None:
         estado_vazio(
             "Nenhum serviço encontrado",
             "Ajuste o termo de busca ou cadastre um novo serviço de mão de obra.",
+            icone="handyman",
         )
         return
 
@@ -984,21 +1093,35 @@ def render_aba_servicos(ator: Usuario) -> None:
 
     if pode_editar and idx_srv is not None:
         srv_foco = res.itens[idx_srv]
-        rotulo_secao("Ações no serviço selecionado")
-        cs_info, cs_ed, cs_st = st.columns([5, 1.5, 1.5])
-        with cs_info:
-            st.caption("SERVIÇO SELECIONADO")
-            st.markdown(
-                f"<span class='hb-mono'>{srv_foco.codigo}</span> · **{srv_foco.nome}**",
-                unsafe_allow_html=True,
-            )
+        rotulo_secao("Ações no serviço selecionado", icone="handyman")
+        st.markdown(
+            f'<div class="hb-context-bar">'
+            f'Serviço selecionado: <span class="hb-mono"><b>{srv_foco.codigo}</b></span> · '
+            f"<b>{srv_foco.nome}</b> · Preço base: "
+            f'<span class="hb-mono">{formatar_moeda_brl(srv_foco.preco_base)}</span>'
+            f"</div>",
+            unsafe_allow_html=True,
+        )
+        cs_ed, cs_st, _esp_s = st.columns([2.0, 2.0, 6.0])
         with cs_ed:
-            if st.button("Editar serviço", type="primary", use_container_width=True):
+            if st.button(
+                "Editar serviço",
+                type="primary",
+                icon=":material/edit:",
+                use_container_width=True,
+            ):
                 modal_servico(ator, servico_atual=srv_foco)
         with cs_st:
             txt_s = "Inativar" if srv_foco.ativo else "Reativar"
+            ico_s = (
+                ":material/block:" if srv_foco.ativo else ":material/check_circle:"
+            )
             if st.button(
-                txt_s, type="secondary", use_container_width=True, key="btn_st_srv"
+                txt_s,
+                type="secondary",
+                icon=ico_s,
+                use_container_width=True,
+                key="btn_st_srv",
             ):
                 try:
                     with SessionLocal() as session:
@@ -1011,19 +1134,29 @@ def render_aba_servicos(ator: Usuario) -> None:
 
 
 def render_aba_fornecedores(ator: Usuario) -> None:
-    c_busca, c_inat, c_btn = st.columns([4.5, 1.5, 1.8])
-    with c_busca:
-        busca = st.text_input(
-            "Buscar fornecedor",
-            placeholder="Razão social, fantasia ou CNPJ/CPF...",
-            key="busca_forn",
-            label_visibility="collapsed",
+    with st.container(border=True):
+        c_busca, c_inat, c_btn = st.columns(
+            [4.5, 1.5, 1.8], vertical_alignment="center"
         )
-    with c_inat:
-        exibir_inativos = st.checkbox("Incluir inativos", value=False, key="inativos_forn")
-    with c_btn:
-        if st.button("Novo fornecedor", type="primary", use_container_width=True):
-            modal_fornecedor(ator)
+        with c_busca:
+            busca = st.text_input(
+                "Buscar fornecedor",
+                placeholder="Razão social, fantasia ou CNPJ/CPF...",
+                key="busca_forn",
+                label_visibility="collapsed",
+            )
+        with c_inat:
+            exibir_inativos = st.checkbox(
+                "Incluir inativos", value=False, key="inativos_forn"
+            )
+        with c_btn:
+            if st.button(
+                "Novo fornecedor",
+                type="primary",
+                icon=":material/domain_add:",
+                use_container_width=True,
+            ):
+                modal_fornecedor(ator)
 
     chave_pag = "pag_fornecedores"
     pagina = obter_pagina_atual(chave_pag, f"{busca}|{exibir_inativos}")
@@ -1043,7 +1176,8 @@ def render_aba_fornecedores(ator: Usuario) -> None:
     if not res.itens:
         estado_vazio(
             "Nenhum fornecedor encontrado",
-            "Cadastre os fornecedores parceiros para habilitar pedidos de compra na Fase 3.",
+            "Cadastre os fornecedores parceiros para habilitar pedidos de compra.",
+            icone="local_shipping",
         )
         return
 
@@ -1077,21 +1211,34 @@ def render_aba_fornecedores(ator: Usuario) -> None:
 
     if idx_forn is not None:
         forn_foco = res.itens[idx_forn]
-        rotulo_secao("Ações no fornecedor selecionado")
-        cf_info, cf_ed, cf_st = st.columns([5, 1.5, 1.5])
-        with cf_info:
-            st.caption("FORNECEDOR SELECIONADO")
-            st.markdown(
-                f"**{forn_foco.razao_social}** · <span class='hb-mono'>{forn_foco.cnpj_cpf}</span>",
-                unsafe_allow_html=True,
-            )
+        rotulo_secao("Ações no fornecedor selecionado", icone="local_shipping")
+        st.markdown(
+            f'<div class="hb-context-bar">'
+            f"Fornecedor selecionado: <b>{forn_foco.razao_social}</b> · "
+            f'<span class="hb-mono">{forn_foco.cnpj_cpf}</span>'
+            f"</div>",
+            unsafe_allow_html=True,
+        )
+        cf_ed, cf_st, _esp_f = st.columns([2.2, 2.0, 5.8])
         with cf_ed:
-            if st.button("Editar fornecedor", type="primary", use_container_width=True):
+            if st.button(
+                "Editar fornecedor",
+                type="primary",
+                icon=":material/edit:",
+                use_container_width=True,
+            ):
                 modal_fornecedor(ator, fornecedor_atual=forn_foco)
         with cf_st:
             txt_f = "Inativar" if forn_foco.ativo else "Reativar"
+            ico_f = (
+                ":material/block:" if forn_foco.ativo else ":material/check_circle:"
+            )
             if st.button(
-                txt_f, type="secondary", use_container_width=True, key="btn_st_forn"
+                txt_f,
+                type="secondary",
+                icon=ico_f,
+                use_container_width=True,
+                key="btn_st_forn",
             ):
                 try:
                     with SessionLocal() as session:
@@ -1117,6 +1264,7 @@ def render() -> None:
     cabecalho_pagina(
         "Cadastros Mestres",
         "Base unificada de clientes, frota de bicicletas, produtos, insumos, serviços e fornecedores.",
+        icone="folder_shared",
     )
 
     pode_fornecedores = tem_permissao(
@@ -1124,12 +1272,12 @@ def render() -> None:
     )
 
     titulos_abas = [
-        "Clientes e Bicicletas",
-        "Produtos e Insumos",
-        "Serviços da Oficina",
+        ":material/groups: Clientes e Bicicletas",
+        ":material/inventory_2: Produtos e Insumos",
+        ":material/handyman: Serviços da Oficina",
     ]
     if pode_fornecedores:
-        titulos_abas.append("Fornecedores")
+        titulos_abas.append(":material/local_shipping: Fornecedores")
 
     abas = st.tabs(titulos_abas)
     with abas[0]:

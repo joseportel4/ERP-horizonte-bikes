@@ -107,7 +107,7 @@ def _render_bloco_pagamento_os(
     valor_total: Decimal,
     prefixo_key: str,
 ) -> tuple[CondicaoPagamentoDTO, Optional[str]]:
-    rotulo_secao("Condição de Pagamento (Contas a Receber)")
+    rotulo_secao("Condição de Pagamento (Contas a Receber)", icone="payments")
 
     rot_forma = st.selectbox(
         "Forma de pagamento *",
@@ -122,10 +122,10 @@ def _render_bloco_pagamento_os(
         primeiro_vencimento = date.today()
         intervalo_dias = 0
         st.caption(
-            "Liquidação imediata à vista: o título de receita da oficina nascerá quitado na data de hoje."
+            ":material/bolt: Liquidação imediata à vista: o título de receita da oficina nascerá quitado na data de hoje."
         )
     else:
-        p1, p2, p3 = st.columns([1.2, 1.5, 1.3])
+        p1, p2, p3 = st.columns([1.2, 1.5, 1.3], vertical_alignment="bottom")
         with p1:
             total_parcelas = int(
                 st.number_input(
@@ -259,14 +259,19 @@ def modal_nova_os(ator: Usuario) -> None:
             "Cadastre a bicicleta abaixo para continuar."
         )
 
-    with st.expander("Cadastrar nova bicicleta para este cliente", expanded=not bool(bikes)):
+    with st.expander(
+        ":material/pedal_bike: Cadastrar nova bicicleta para este cliente",
+        expanded=not bool(bikes),
+    ):
         nb1, nb2, nb3, nb4 = st.columns([1.4, 1.6, 0.9, 1.1])
         with nb1:
             nb_marca = st.text_input("Marca *", key=f"os_nb_marca_{cliente_sel.id}")
         with nb2:
             nb_modelo = st.text_input("Modelo *", key=f"os_nb_mod_{cliente_sel.id}")
         with nb3:
-            nb_aro = st.text_input("Aro", placeholder="29", key=f"os_nb_aro_{cliente_sel.id}")
+            nb_aro = st.text_input(
+                "Aro", placeholder="29", key=f"os_nb_aro_{cliente_sel.id}"
+            )
         with nb4:
             nb_cor = st.text_input("Cor", key=f"os_nb_cor_{cliente_sel.id}")
         nb_serie = st.text_input(
@@ -276,6 +281,7 @@ def modal_nova_os(ator: Usuario) -> None:
         if st.button(
             "Salvar bicicleta e vincular ao cliente",
             type="secondary",
+            icon=":material/pedal_bike:",
             key=f"os_btn_salvar_bike_{cliente_sel.id}",
         ):
             try:
@@ -293,7 +299,9 @@ def modal_nova_os(ator: Usuario) -> None:
             except (ErroDominio, ValidationError, ValueError) as exc:
                 st.error(_extrair_mensagem_erro(exc))
 
-    c_mec, c_prev_chk, c_prev_dt = st.columns([2.2, 1.3, 1.5])
+    c_mec, c_prev_chk, c_prev_dt = st.columns(
+        [2.2, 1.3, 1.5], vertical_alignment="bottom"
+    )
     with c_mec:
         mapa_mec = {f"{m.nome} ({m.perfil})": m for m in mecanicos}
         rot_mec = st.selectbox(
@@ -303,7 +311,6 @@ def modal_nova_os(ator: Usuario) -> None:
         )
         mecanico_sel = mapa_mec[rot_mec]
     with c_prev_chk:
-        st.write("")
         usar_previsao = st.checkbox(
             "Definir previsão",
             value=True,
@@ -333,6 +340,7 @@ def modal_nova_os(ator: Usuario) -> None:
     if st.button(
         "Registrar recepção e abrir OS",
         type="primary",
+        icon=":material/add_task:",
         use_container_width=True,
         disabled=(bike_escolhida is None),
     ):
@@ -370,10 +378,10 @@ def modal_bancada_os(ator: Usuario, os_id: uuid.UUID) -> None:
         mecanicos = os_svc.listar_mecanicos_elegiveis(session, ator)
 
     st.markdown(
-        f"<div class='hb-context-bar'>"
-        f"<span class='hb-mono'><b>{d.codigo}</b></span> · "
+        f'<div class="hb-context-bar">'
+        f'<span class="hb-mono"><b>{d.codigo}</b></span> · '
         f"Status: <b>{ROTULOS_STATUS_OS.get(d.status, d.status)}</b> · "
-        f"Cliente: <b>{d.cliente_nome}</b> · Bike: <b>{d.bicicleta_descricao}</b><br>"
+        f"Cliente: <b>{d.cliente_nome}</b> · Bike: <b>{d.bicicleta_descricao}</b><br/>"
         f"Relato: {d.problema_relatado}"
         f"</div>",
         unsafe_allow_html=True,
@@ -381,9 +389,9 @@ def modal_bancada_os(ator: Usuario, os_id: uuid.UUID) -> None:
 
     aba_diag, aba_itens, aba_etapa = st.tabs(
         [
-            "1. Parecer Técnico",
-            "2. Serviços e Peças",
-            "3. Avançar Etapa da OS",
+            ":material/assignment: 1. Parecer Técnico",
+            ":material/handyman: 2. Serviços e Peças",
+            ":material/task_alt: 3. Avançar Etapa da OS",
         ]
     )
 
@@ -396,7 +404,7 @@ def modal_bancada_os(ator: Usuario, os_id: uuid.UUID) -> None:
                 idx_mec = idx
                 break
 
-        m1, m2, m3 = st.columns([2.2, 1.3, 1.5])
+        m1, m2, m3 = st.columns([2.2, 1.3, 1.5], vertical_alignment="bottom")
         with m1:
             rot_mec = st.selectbox(
                 "Mecânico responsável",
@@ -406,7 +414,6 @@ def modal_bancada_os(ator: Usuario, os_id: uuid.UUID) -> None:
             )
             mec_escolhido = mapa_mec[rot_mec]
         with m2:
-            st.write("")
             tem_prev = st.checkbox(
                 "Previsão ativa",
                 value=(d.previsao_entrega is not None),
@@ -441,6 +448,7 @@ def modal_bancada_os(ator: Usuario, os_id: uuid.UUID) -> None:
         if st.button(
             "Salvar diagnóstico e dados técnicos",
             type="secondary",
+            icon=":material/save:",
             use_container_width=True,
             key=f"banc_btn_salvar_diag_{d.id}",
         ):
@@ -459,7 +467,7 @@ def modal_bancada_os(ator: Usuario, os_id: uuid.UUID) -> None:
 
     with aba_itens:
         # Seção A: Serviços (Mão de Obra)
-        rotulo_secao("Serviços de Mão de Obra")
+        rotulo_secao("Serviços de Mão de Obra", icone="handyman")
         busca_srv = st.text_input(
             "Buscar serviço ativo (código SRV-... ou nome)",
             placeholder="Digite para filtrar o catálogo de serviços...",
@@ -476,7 +484,7 @@ def modal_bancada_os(ator: Usuario, os_id: uuid.UUID) -> None:
                 + (f" ({s.tempo_estimado_min} min)" if s.tempo_estimado_min else ""): s
                 for s in opcoes_srv
             }
-            s1, s2, s3 = st.columns([2.8, 0.9, 1.3])
+            s1, s2, s3 = st.columns([2.8, 0.9, 1.4], vertical_alignment="bottom")
             with s1:
                 rot_srv = st.selectbox(
                     "Serviço",
@@ -494,10 +502,10 @@ def modal_bancada_os(ator: Usuario, os_id: uuid.UUID) -> None:
                     )
                 )
             with s3:
-                st.write("")
                 if st.button(
                     "Incluir serviço",
                     type="secondary",
+                    icon=":material/add_circle:",
                     use_container_width=True,
                     key=f"banc_btn_add_srv_{d.id}",
                 ):
@@ -531,7 +539,7 @@ def modal_bancada_os(ator: Usuario, os_id: uuid.UUID) -> None:
                 ]
             )
             st.dataframe(df_srv, width="stretch", hide_index=True)
-            rs1, rs2 = st.columns([3.2, 1.4])
+            rs1, rs2 = st.columns([3.1, 1.5], vertical_alignment="center")
             with rs1:
                 op_rem_srv = {
                     f"{s.servico_codigo} — {s.servico_nome} ({s.quantidade}x)": s.id
@@ -547,6 +555,7 @@ def modal_bancada_os(ator: Usuario, os_id: uuid.UUID) -> None:
                 if st.button(
                     "Remover serviço",
                     type="secondary",
+                    icon=":material/delete:",
                     use_container_width=True,
                     key=f"banc_btn_rem_srv_{d.id}",
                 ):
@@ -562,14 +571,14 @@ def modal_bancada_os(ator: Usuario, os_id: uuid.UUID) -> None:
             st.caption("Nenhum serviço incluído ainda (mínimo de 1 serviço para concluir a OS).")
 
         # Seção B: Peças Unitárias (REVENDA)
-        rotulo_secao("Peças Aplicadas (Catálogo de Revenda)")
+        rotulo_secao("Peças Aplicadas (Catálogo de Revenda)", icone="settings")
         if d.status == StatusOS.EM_MANUTENCAO.value:
             st.caption(
-                "OS em manutenção: novas peças incluídas abaixo serão baixadas imediatamente do estoque (SAIDA_OS)."
+                ":material/bolt: OS em manutenção: novas peças incluídas abaixo serão baixadas imediatamente do estoque (SAIDA_OS)."
             )
         else:
             st.caption(
-                "Modo orçamento: as peças abaixo só sairão fisicamente do estoque quando a OS entrar em manutenção."
+                ":material/info: Modo orçamento: as peças abaixo só sairão fisicamente do estoque quando a OS entrar em manutenção."
             )
 
         busca_peca = st.text_input(
@@ -591,7 +600,7 @@ def modal_bancada_os(ator: Usuario, os_id: uuid.UUID) -> None:
                 f"{p.sku} — {p.nome} · Saldo: {p.estoque_atual} {p.unidade} · {formatar_moeda_brl(p.preco_venda)}": p
                 for p in opcoes_peca
             }
-            p1, p2, p3 = st.columns([2.8, 0.9, 1.3])
+            p1, p2, p3 = st.columns([2.8, 0.9, 1.4], vertical_alignment="bottom")
             with p1:
                 rot_peca = st.selectbox(
                     "Peça",
@@ -609,10 +618,10 @@ def modal_bancada_os(ator: Usuario, os_id: uuid.UUID) -> None:
                     )
                 )
             with p3:
-                st.write("")
                 if st.button(
                     "Incluir peça",
                     type="secondary",
+                    icon=":material/add_circle:",
                     use_container_width=True,
                     key=f"banc_btn_add_peca_{d.id}",
                 ):
@@ -647,7 +656,7 @@ def modal_bancada_os(ator: Usuario, os_id: uuid.UUID) -> None:
                 ]
             )
             st.dataframe(df_pecas, width="stretch", hide_index=True)
-            rp1, rp2 = st.columns([3.2, 1.4])
+            rp1, rp2 = st.columns([3.1, 1.5], vertical_alignment="center")
             with rp1:
                 op_rem_peca = {
                     f"{p.produto_sku} — {p.produto_nome} ({p.quantidade} {p.produto_unidade})": p.id
@@ -663,6 +672,7 @@ def modal_bancada_os(ator: Usuario, os_id: uuid.UUID) -> None:
                 if st.button(
                     "Remover peça",
                     type="secondary",
+                    icon=":material/delete:",
                     use_container_width=True,
                     key=f"banc_btn_rem_peca_{d.id}",
                 ):
@@ -676,10 +686,10 @@ def modal_bancada_os(ator: Usuario, os_id: uuid.UUID) -> None:
                         st.error(str(exc))
 
         st.markdown(
-            f"<div class='hb-context-bar'>"
-            f"Serviços: <span class='hb-mono'>{formatar_moeda_brl(d.valor_servicos)}</span> · "
-            f"Peças: <span class='hb-mono'>{formatar_moeda_brl(d.valor_pecas)}</span> · "
-            f"Total parcial da OS: <span class='hb-mono'><b>{formatar_moeda_brl(d.subtotal_bruto)}</b></span>"
+            f'<div class="hb-context-bar">'
+            f'Serviços: <span class="hb-mono">{formatar_moeda_brl(d.valor_servicos)}</span> · '
+            f'Peças: <span class="hb-mono">{formatar_moeda_brl(d.valor_pecas)}</span> · '
+            f'Total parcial da OS: <span class="hb-mono"><b>{formatar_moeda_brl(d.subtotal_bruto)}</b></span>'
             f"</div>",
             unsafe_allow_html=True,
         )
@@ -698,6 +708,7 @@ def modal_bancada_os(ator: Usuario, os_id: uuid.UUID) -> None:
             if st.button(
                 "Enviar orçamento para aprovação do cliente",
                 type="primary",
+                icon=":material/send:",
                 use_container_width=True,
                 key=f"banc_avancar_aprov_{d.id}",
             ):
@@ -721,6 +732,7 @@ def modal_bancada_os(ator: Usuario, os_id: uuid.UUID) -> None:
             if st.button(
                 "Aprovar orçamento e iniciar manutenção (baixar peças)",
                 type="primary",
+                icon=":material/play_circle:",
                 use_container_width=True,
                 key=f"banc_avancar_manut_{d.id}",
             ):
@@ -743,6 +755,7 @@ def modal_bancada_os(ator: Usuario, os_id: uuid.UUID) -> None:
             if st.button(
                 "Concluir manutenção técnica (Marcar OS como Pronta)",
                 type="primary",
+                icon=":material/task_alt:",
                 use_container_width=True,
                 key=f"banc_avancar_pronta_{d.id}",
             ):
@@ -771,12 +784,14 @@ def modal_entregar_os(ator: Usuario, os_id: uuid.UUID) -> None:
     teto_perc = Decimal("30.00") if pode_desc_especial else Decimal("10.00")
 
     st.markdown(
-        f"OS <span class='hb-mono'><b>{d.codigo}</b></span> · "
-        f"Cliente: **{d.cliente_nome}** · Bike: **{d.bicicleta_descricao}**",
+        f'<div class="hb-context-bar">'
+        f'OS <span class="hb-mono"><b>{d.codigo}</b></span> · '
+        f"Cliente: <b>{d.cliente_nome}</b> · Bike: <b>{d.bicicleta_descricao}</b>"
+        f"</div>",
         unsafe_allow_html=True,
     )
 
-    rotulo_secao("Resumo de Serviços e Peças")
+    rotulo_secao("Resumo de Serviços e Peças", icone="receipt_long")
     linhas_res = [
         {
             "Tipo": "Serviço",
@@ -798,7 +813,7 @@ def modal_entregar_os(ator: Usuario, os_id: uuid.UUID) -> None:
     ]
     st.dataframe(pd.DataFrame(linhas_res), width="stretch", hide_index=True)
 
-    d1, d2 = st.columns([1.8, 2.2])
+    d1, d2 = st.columns([1.8, 2.2], vertical_alignment="center")
     with d1:
         desc_float = st.number_input(
             f"Desconto comercial em R$ (alçada até {int(teto_perc)}%)",
@@ -820,11 +835,11 @@ def modal_entregar_os(ator: Usuario, os_id: uuid.UUID) -> None:
 
     with d2:
         st.markdown(
-            f"<div class='hb-context-bar' style='margin-top:0.25rem;'>"
-            f"Serviços: <span class='hb-mono'>{formatar_moeda_brl(d.valor_servicos)}</span> · "
-            f"Peças: <span class='hb-mono'>{formatar_moeda_brl(d.valor_pecas)}</span><br>"
-            f"Desconto: <span class='hb-mono'>{formatar_moeda_brl(desc_dec)} ({perc_desc:.2f}%)</span> · "
-            f"Total final: <span class='hb-mono'><b>{formatar_moeda_brl(total_final)}</b></span>"
+            f'<div class="hb-context-bar" style="margin:0;">'
+            f'Serviços: <span class="hb-mono">{formatar_moeda_brl(d.valor_servicos)}</span> · '
+            f'Peças: <span class="hb-mono">{formatar_moeda_brl(d.valor_pecas)}</span><br/>'
+            f'Desconto: <span class="hb-mono">{formatar_moeda_brl(desc_dec)} ({perc_desc:.2f}%)</span> · '
+            f'Total final: <span class="hb-mono"><b>{formatar_moeda_brl(total_final)}</b></span>'
             f"</div>",
             unsafe_allow_html=True,
         )
@@ -837,6 +852,7 @@ def modal_entregar_os(ator: Usuario, os_id: uuid.UUID) -> None:
     if st.button(
         "Confirmar entrega da bicicleta e faturar OS",
         type="primary",
+        icon=":material/task_alt:",
         use_container_width=True,
     ):
         try:
@@ -861,23 +877,15 @@ def modal_detalhe_os(ator: Usuario, os_id: uuid.UUID) -> None:
 
     pode_ver_custo = tem_permissao(ator, AcaoPermissao.VER_PRECO_CUSTO)
 
-    c1, c2, c3 = st.columns(3)
-    with c1:
-        st.caption("ORDEM DE SERVIÇO")
-        st.markdown(
-            f"<span class='hb-mono'><b>{d.codigo}</b></span> · "
-            f"{ROTULOS_STATUS_OS.get(d.status, d.status)}",
-            unsafe_allow_html=True,
-        )
-    with c2:
-        st.caption("CLIENTE E BICICLETA")
-        st.markdown(f"**{d.cliente_nome}**<br>{d.bicicleta_descricao}", unsafe_allow_html=True)
-    with c3:
-        st.caption("VALOR TOTAL")
-        st.markdown(
-            f"<span class='hb-mono'><b>{formatar_moeda_brl(d.valor_total)}</b></span>",
-            unsafe_allow_html=True,
-        )
+    st.markdown(
+        f'<div class="hb-context-bar">'
+        f'<span class="hb-mono"><b>{d.codigo}</b></span> · '
+        f"Status: <b>{ROTULOS_STATUS_OS.get(d.status, d.status)}</b> · "
+        f'Total: <span class="hb-mono"><b>{formatar_moeda_brl(d.valor_total)}</b></span><br/>'
+        f"Cliente: <b>{d.cliente_nome}</b> · Bike: <b>{d.bicicleta_descricao}</b>"
+        f"</div>",
+        unsafe_allow_html=True,
+    )
 
     st.caption(
         f"Aberta por: {d.aberto_por_nome} em {_formatar_data_hora_br(d.criado_em)} · "
@@ -892,9 +900,9 @@ def modal_detalhe_os(ator: Usuario, os_id: uuid.UUID) -> None:
 
     if pode_ver_custo and d.margem_bruta_os is not None:
         st.markdown(
-            f"<div class='hb-context-bar'>"
-            f"Visão Gerencial — Custo congelado de peças: <span class='hb-mono'>{formatar_moeda_brl(d.custo_pecas_congelado)}</span> · "
-            f"Margem bruta (Serviços + Peças - Custo Peças): <span class='hb-mono'><b>{formatar_moeda_brl(d.margem_bruta_os)}</b></span>"
+            f'<div class="hb-context-bar">'
+            f'Visão Gerencial — Custo congelado de peças: <span class="hb-mono">{formatar_moeda_brl(d.custo_pecas_congelado)}</span> · '
+            f'Margem bruta (Serviços + Peças - Custo Peças): <span class="hb-mono"><b>{formatar_moeda_brl(d.margem_bruta_os)}</b></span>'
             f"</div>",
             unsafe_allow_html=True,
         )
@@ -907,6 +915,7 @@ def modal_detalhe_os(ator: Usuario, os_id: uuid.UUID) -> None:
             file_name=f"{d.codigo}.pdf",
             mime="application/pdf",
             type="primary",
+            icon=":material/picture_as_pdf:",
             use_container_width=True,
             key=f"dl_pdf_os_modal_{d.id}",
         )
@@ -920,7 +929,7 @@ def modal_detalhe_os(ator: Usuario, os_id: uuid.UUID) -> None:
         st.warning(f"Motivo do cancelamento/estorno: {d.motivo_cancelamento}")
 
     if d.servicos:
-        rotulo_secao("Serviços Vinculados")
+        rotulo_secao("Serviços Vinculados", icone="handyman")
         st.dataframe(
             pd.DataFrame(
                 [
@@ -940,7 +949,7 @@ def modal_detalhe_os(ator: Usuario, os_id: uuid.UUID) -> None:
         )
 
     if d.pecas:
-        rotulo_secao("Peças Vinculadas")
+        rotulo_secao("Peças Vinculadas", icone="settings")
         linhas_p = []
         for p in d.pecas:
             lp: dict[str, Any] = {
@@ -957,7 +966,7 @@ def modal_detalhe_os(ator: Usuario, os_id: uuid.UUID) -> None:
         st.dataframe(pd.DataFrame(linhas_p), width="stretch", hide_index=True)
 
     if d.parcelas:
-        rotulo_secao("Títulos Financeiros Vinculados")
+        rotulo_secao("Títulos Financeiros Vinculados", icone="account_balance_wallet")
         st.dataframe(
             pd.DataFrame(
                 [
@@ -977,7 +986,7 @@ def modal_detalhe_os(ator: Usuario, os_id: uuid.UUID) -> None:
         )
 
     if d.historico:
-        rotulo_secao("Linha do Tempo de Status (SLA)")
+        rotulo_secao("Linha do Tempo de Status (SLA)", icone="timeline")
         st.dataframe(
             pd.DataFrame(
                 [
@@ -1006,8 +1015,10 @@ def modal_cancelar_estornar_os(ator: Usuario, os_resumo: OrdemServicoVisaoDTO) -
         StatusOS.ENTREGUE.value,
     )
     st.markdown(
-        f"Operação sobre <span class='hb-mono'><b>{os_resumo.codigo}</b></span> · "
-        f"**{os_resumo.cliente_nome}** · {os_resumo.bicicleta_descricao}",
+        f'<div class="hb-context-bar">'
+        f'Operação sobre <span class="hb-mono"><b>{os_resumo.codigo}</b></span> · '
+        f"<b>{os_resumo.cliente_nome}</b> · {os_resumo.bicicleta_descricao}"
+        f"</div>",
         unsafe_allow_html=True,
     )
     if ja_iniciou:
@@ -1033,7 +1044,12 @@ def modal_cancelar_estornar_os(ator: Usuario, os_resumo: OrdemServicoVisaoDTO) -
         if ja_iniciou
         else "Confirmar cancelamento da OS"
     )
-    if st.button(rotulo_btn, type="primary", use_container_width=True):
+    if st.button(
+        rotulo_btn,
+        type="primary",
+        icon=":material/undo:",
+        use_container_width=True,
+    ):
         try:
             dto = CancelamentoOSDTO(motivo=motivo)
             SessionLocal = get_session_factory()
@@ -1057,17 +1073,35 @@ def render() -> None:
         st.error("Acesso não autorizado a este módulo.")
         return
 
-    cabecalho_pagina(
-        "Oficina — Ordens de Serviço",
-        "Recepção de bicicletas, diagnóstico de bancada, controle de peças/serviços, SLA e faturamento.",
-    )
-
     SessionLocal = get_session_factory()
     os_svc = OrdemServicoService()
 
     pode_balcao = tem_permissao(usuario_efetivo, AcaoPermissao.ABRIR_E_ENTREGAR_OS)
     pode_bancada = tem_permissao(usuario_efetivo, AcaoPermissao.EXECUTAR_OS_BANCADA)
     pode_estornar = tem_permissao(usuario_efetivo, AcaoPermissao.ESTORNAR_OPERACAO)
+
+    if pode_balcao:
+        col_hdr, col_nova = st.columns([7.0, 3.0], vertical_alignment="center")
+        with col_hdr:
+            cabecalho_pagina(
+                "Oficina — Ordens de Serviço",
+                "Recepção de bicicletas, diagnóstico de bancada, controle de peças/serviços, SLA e faturamento.",
+                icone="handyman",
+            )
+        with col_nova:
+            if st.button(
+                "Nova Ordem de Serviço",
+                type="primary",
+                icon=":material/build:",
+                use_container_width=True,
+            ):
+                modal_nova_os(usuario_efetivo)
+    else:
+        cabecalho_pagina(
+            "Oficina — Ordens de Serviço",
+            "Recepção de bicicletas, diagnóstico de bancada, controle de peças/serviços, SLA e faturamento.",
+            icone="handyman",
+        )
 
     # Faixa de download imediato quando uma OS acabou de ser entregue e faturada
     id_recem_str = st.session_state.get(CHAVE_ULTIMA_OS_ENTREGUE)
@@ -1078,13 +1112,15 @@ def render() -> None:
                     session, usuario_efetivo, uuid.UUID(str(id_recem_str))
                 )
             if det_recem.status == StatusOS.ENTREGUE.value:
-                b_msg, b_pdf, b_fechar = st.columns([5.2, 2.8, 1.2])
+                b_msg, b_pdf, b_fechar = st.columns(
+                    [5.4, 2.8, 1.4], vertical_alignment="center"
+                )
                 with b_msg:
                     st.markdown(
-                        f"<div class='hb-context-bar'>"
-                        f"OS <span class='hb-mono'><b>{det_recem.codigo}</b></span> entregue e faturada · "
+                        f'<div class="hb-context-bar">'
+                        f'OS <span class="hb-mono"><b>{det_recem.codigo}</b></span> entregue e faturada · '
                         f"Cliente: <b>{det_recem.cliente_nome}</b> · "
-                        f"Total: <span class='hb-mono'>{formatar_moeda_brl(det_recem.valor_total)}</span>"
+                        f'Total: <span class="hb-mono">{formatar_moeda_brl(det_recem.valor_total)}</span>'
                         f"</div>",
                         unsafe_allow_html=True,
                     )
@@ -1095,6 +1131,7 @@ def render() -> None:
                         file_name=f"{det_recem.codigo}.pdf",
                         mime="application/pdf",
                         type="primary",
+                        icon=":material/picture_as_pdf:",
                         use_container_width=True,
                         key="btn_dl_os_recem_entregue",
                     )
@@ -1102,6 +1139,7 @@ def render() -> None:
                     if st.button(
                         "Ocultar",
                         type="secondary",
+                        icon=":material/close:",
                         use_container_width=True,
                         key="btn_fechar_aviso_os_recem",
                     ):
@@ -1125,94 +1163,94 @@ def render() -> None:
                 "Fila / Orçamento",
                 str(resumo.aguardando_fila),
                 "Abertas + Aguard. aprovação",
+                "pending_actions",
             ),
             (
                 "Em Manutenção",
                 str(resumo.em_manutencao),
                 "Peças baixadas na bancada",
+                "build_circle",
             ),
             (
                 "Prontas p/ Retirada",
                 str(resumo.prontas_retirada),
                 "Aguardando entrega no balcão",
+                "task_alt",
             ),
             (
                 "Entregues (Mês)",
                 str(resumo.entregues_mes),
                 sub_entregues,
+                "verified",
             ),
         ]
     )
 
-    if pode_balcao:
-        _esp, col_nova = st.columns([7.0, 3.0])
-        with col_nova:
-            if st.button(
-                "Nova Ordem de Serviço",
-                type="primary",
-                use_container_width=True,
-            ):
-                modal_nova_os(usuario_efetivo)
-
-    f1, f2, f3, f4 = st.columns([2.8, 2.1, 2.0, 1.5])
-    with f1:
-        busca = st.text_input(
-            "Buscar OS",
-            placeholder="Código OS-..., cliente, CPF/CNPJ ou marca/modelo/série da bike...",
-            key="os_filtro_busca",
-        )
-    with f2:
-        mapa_status: dict[str, tuple[Optional[str], bool]] = {
-            "Fila ativa (Abertas → Prontas)": (None, True),
-            "Todos os status": (None, False),
-            "Abertas (Recepção)": (StatusOS.ABERTA.value, False),
-            "Aguardando Aprovação": (StatusOS.AGUARDANDO_APROVACAO.value, False),
-            "Em Manutenção": (StatusOS.EM_MANUTENCAO.value, False),
-            "Prontas p/ Retirada": (StatusOS.PRONTA.value, False),
-            "Entregues / Faturadas": (StatusOS.ENTREGUE.value, False),
-            "Canceladas / Estornadas": (StatusOS.CANCELADA.value, False),
-        }
-        rot_st = st.selectbox(
-            "Etapa / Status",
-            options=list(mapa_status.keys()),
-            key="os_filtro_status",
-        )
-        status_escolhido, apenas_ativas_bancada = mapa_status[rot_st]
-    with f3:
-        mapa_mec_filtro: dict[str, Optional[uuid.UUID]] = {"Todos os mecânicos": None}
-        for m in mecanicos_filtro:
-            mapa_mec_filtro[m.nome] = m.id
-        rot_mec_f = st.selectbox(
-            "Mecânico",
-            options=list(mapa_mec_filtro.keys()),
-            key="os_filtro_mec",
-        )
-        mecanico_filtro_id = mapa_mec_filtro[rot_mec_f]
-    with f4:
-        filtrar_periodo = st.checkbox(
-            "Filtrar datas",
-            value=False,
-            key="os_chk_periodo",
-        )
-
     dt_ini: Optional[date] = None
     dt_fim: Optional[date] = None
-    if filtrar_periodo:
-        d1, d2, _ = st.columns([1.8, 1.8, 4.4])
-        with d1:
-            dt_ini = st.date_input(
-                "Entrada inicial",
-                value=date.today() - timedelta(days=30),
-                format="DD/MM/YYYY",
-                key="os_dt_ini",
+
+    with st.container(border=True):
+        f1, f2, f3, f4 = st.columns(
+            [2.8, 2.1, 2.0, 1.5], vertical_alignment="bottom"
+        )
+        with f1:
+            busca = st.text_input(
+                "Buscar OS",
+                placeholder="Código OS-..., cliente, CPF/CNPJ ou marca/modelo/série da bike...",
+                key="os_filtro_busca",
             )
-        with d2:
-            dt_fim = st.date_input(
-                "Entrada final",
-                value=date.today(),
-                format="DD/MM/YYYY",
-                key="os_dt_fim",
+        with f2:
+            mapa_status: dict[str, tuple[Optional[str], bool]] = {
+                "Fila ativa (Abertas → Prontas)": (None, True),
+                "Todos os status": (None, False),
+                "Abertas (Recepção)": (StatusOS.ABERTA.value, False),
+                "Aguardando Aprovação": (StatusOS.AGUARDANDO_APROVACAO.value, False),
+                "Em Manutenção": (StatusOS.EM_MANUTENCAO.value, False),
+                "Prontas p/ Retirada": (StatusOS.PRONTA.value, False),
+                "Entregues / Faturadas": (StatusOS.ENTREGUE.value, False),
+                "Canceladas / Estornadas": (StatusOS.CANCELADA.value, False),
+            }
+            rot_st = st.selectbox(
+                "Etapa / Status",
+                options=list(mapa_status.keys()),
+                key="os_filtro_status",
             )
+            status_escolhido, apenas_ativas_bancada = mapa_status[rot_st]
+        with f3:
+            mapa_mec_filtro: dict[str, Optional[uuid.UUID]] = {
+                "Todos os mecânicos": None
+            }
+            for m in mecanicos_filtro:
+                mapa_mec_filtro[m.nome] = m.id
+            rot_mec_f = st.selectbox(
+                "Mecânico",
+                options=list(mapa_mec_filtro.keys()),
+                key="os_filtro_mec",
+            )
+            mecanico_filtro_id = mapa_mec_filtro[rot_mec_f]
+        with f4:
+            filtrar_periodo = st.checkbox(
+                "Filtrar datas",
+                value=False,
+                key="os_chk_periodo",
+            )
+
+        if filtrar_periodo:
+            d1, d2, _ = st.columns([1.8, 1.8, 4.4], vertical_alignment="bottom")
+            with d1:
+                dt_ini = st.date_input(
+                    "Entrada inicial",
+                    value=date.today() - timedelta(days=30),
+                    format="DD/MM/YYYY",
+                    key="os_dt_ini",
+                )
+            with d2:
+                dt_fim = st.date_input(
+                    "Entrada final",
+                    value=date.today(),
+                    format="DD/MM/YYYY",
+                    key="os_dt_fim",
+                )
 
     assinatura = (
         f"{busca}|{status_escolhido}|{apenas_ativas_bancada}|"
@@ -1242,6 +1280,7 @@ def render() -> None:
         estado_vazio(
             "Nenhuma Ordem de Serviço encontrada para este filtro",
             "Altere o filtro de etapa acima ou clique em 'Nova Ordem de Serviço' na recepção.",
+            icone="handyman",
         )
         return
 
@@ -1285,12 +1324,13 @@ def render() -> None:
             StatusOS.AGUARDANDO_APROVACAO.value,
             StatusOS.EM_MANUTENCAO.value,
         ):
-            b1, b2, b3, b4 = st.columns([2.6, 2.4, 2.0, 2.2])
+            b1, b2, b3, _esp = st.columns([2.8, 2.3, 2.2, 2.7])
             with b1:
                 if pode_bancada:
                     if st.button(
                         "Operar bancada / Orçamento",
                         type="primary",
+                        icon=":material/handyman:",
                         use_container_width=True,
                         key="ctx_os_bancada",
                     ):
@@ -1302,6 +1342,7 @@ def render() -> None:
                     if st.button(
                         "Aprovar orçamento (Iniciar)",
                         type="primary",
+                        icon=":material/play_circle:",
                         use_container_width=True,
                         key="ctx_os_aprovar_balcao",
                     ):
@@ -1322,6 +1363,7 @@ def render() -> None:
                 if st.button(
                     "Detalhar OS e SLA",
                     type="secondary",
+                    icon=":material/timeline:",
                     use_container_width=True,
                     key="ctx_os_det_andamento",
                 ):
@@ -1343,30 +1385,31 @@ def render() -> None:
                     if st.button(
                         rot_canc,
                         type="secondary",
+                        icon=":material/undo:",
                         use_container_width=True,
                         key="ctx_os_canc_andamento",
                     ):
                         modal_cancelar_estornar_os(usuario_efetivo, o_sel)
-            with b4:
-                st.write("")
 
         elif o_sel.status == StatusOS.PRONTA.value:
-            b1, b2, b3, _esp = st.columns([2.6, 2.2, 2.2, 3.0])
+            b1, b2, b3, _esp = st.columns([2.8, 2.2, 2.0, 3.0])
             with b1:
                 if pode_balcao:
                     if st.button(
                         "Registrar entrega e faturar",
                         type="primary",
+                        icon=":material/task_alt:",
                         use_container_width=True,
                         key="ctx_os_entregar",
                     ):
                         modal_entregar_os(usuario_efetivo, o_sel.id)
                 else:
-                    st.caption("Aguardando entrega financeira pelo Balcão.")
+                    st.caption(":material/schedule: Aguardando entrega financeira pelo Balcão.")
             with b2:
                 if st.button(
                     "Detalhar OS e SLA",
                     type="secondary",
+                    icon=":material/timeline:",
                     use_container_width=True,
                     key="ctx_os_det_pronta",
                 ):
@@ -1376,6 +1419,7 @@ def render() -> None:
                     if st.button(
                         "Estornar OS",
                         type="secondary",
+                        icon=":material/undo:",
                         use_container_width=True,
                         key="ctx_os_est_pronta",
                     ):
@@ -1386,7 +1430,7 @@ def render() -> None:
                 det_pdf = os_svc.detalhar_os(session, usuario_efetivo, o_sel.id)
             pdf_bytes_os = gerar_pdf_comprovante_os(det_pdf)
 
-            b1, b2, b3, _esp = st.columns([2.3, 2.3, 2.0, 3.4])
+            b1, b2, b3, _esp = st.columns([2.4, 2.5, 2.0, 3.1])
             with b1:
                 st.download_button(
                     label="Baixar comprovante PDF",
@@ -1394,6 +1438,7 @@ def render() -> None:
                     file_name=f"{o_sel.codigo}.pdf",
                     mime="application/pdf",
                     type="primary",
+                    icon=":material/picture_as_pdf:",
                     use_container_width=True,
                     key=f"ctx_os_pdf_{o_sel.id}",
                 )
@@ -1401,6 +1446,7 @@ def render() -> None:
                 if st.button(
                     "Detalhar OS, SLA e parcelas",
                     type="secondary",
+                    icon=":material/timeline:",
                     use_container_width=True,
                     key="ctx_os_det_entregue",
                 ):
@@ -1410,17 +1456,19 @@ def render() -> None:
                     if st.button(
                         "Estornar OS",
                         type="secondary",
+                        icon=":material/undo:",
                         use_container_width=True,
                         key="ctx_os_est_entregue",
                     ):
                         modal_cancelar_estornar_os(usuario_efetivo, o_sel)
 
         else:
-            b1, _esp = st.columns([2.4, 7.6])
+            b1, _esp = st.columns([2.6, 7.4])
             with b1:
                 if st.button(
                     "Detalhar histórico e SLA",
                     type="secondary",
+                    icon=":material/timeline:",
                     use_container_width=True,
                     key="ctx_os_det_canc",
                 ):

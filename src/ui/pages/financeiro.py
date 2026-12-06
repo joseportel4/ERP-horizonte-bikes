@@ -134,7 +134,7 @@ def modal_novo_lancamento_manual(
         return
 
     mapa_cat = {c.nome: c for c in categorias}
-    c1, c2 = st.columns([2.2, 1.3])
+    c1, c2 = st.columns([2.2, 1.3], vertical_alignment="bottom")
     with c1:
         rot_cat = st.selectbox(
             "Categoria do plano de contas *",
@@ -156,7 +156,7 @@ def modal_novo_lancamento_manual(
         key="fin_man_desc",
     )
 
-    v1, v2 = st.columns([1.4, 2.1])
+    v1, v2 = st.columns([1.4, 2.1], vertical_alignment="bottom")
     with v1:
         valor_float = st.number_input(
             "Valor total (R$) *",
@@ -167,7 +167,6 @@ def modal_novo_lancamento_manual(
             key="fin_man_valor",
         )
     with v2:
-        st.write("")
         liquidar_agora = st.checkbox(
             "Já foi pago / recebido (liquidar imediatamente em parcela única)",
             value=False,
@@ -177,7 +176,7 @@ def modal_novo_lancamento_manual(
     valor_dec = Decimal(f"{valor_float:.2f}")
 
     if liquidar_agora:
-        p1, p2 = st.columns([1.8, 1.5])
+        p1, p2 = st.columns([1.8, 1.5], vertical_alignment="bottom")
         with p1:
             rot_forma = st.selectbox(
                 "Forma utilizada na liquidação *",
@@ -200,7 +199,7 @@ def modal_novo_lancamento_manual(
             forma_pagamento=forma_escolhida,
         )
     else:
-        p1, p2, p3, p4 = st.columns([1.8, 1.0, 1.4, 1.1])
+        p1, p2, p3, p4 = st.columns([1.8, 1.0, 1.4, 1.1], vertical_alignment="bottom")
         with p1:
             opcoes_forma_pend: dict[str, Optional[FormaPagamento]] = {
                 "Definir na baixa": None,
@@ -282,7 +281,12 @@ def modal_novo_lancamento_manual(
         if liquidar_agora
         else "Registrar lançamento a vencer"
     )
-    if st.button(rotulo_btn, type="primary", use_container_width=True):
+    if st.button(
+        rotulo_btn,
+        type="primary",
+        icon=":material/check_circle:",
+        use_container_width=True,
+    ):
         try:
             dto = LancamentoManualWriteDTO(
                 categoria_financeira_id=cat_escolhida.id,
@@ -308,16 +312,16 @@ def modal_liquidar_titulo(ator: Usuario, lancamento: LancamentoFinanceiroVisaoDT
     acao_verbo = "Recebimento" if eh_receita else "Pagamento"
 
     st.markdown(
-        f"<div class='hb-context-bar'>"
-        f"<b>{lancamento.descricao}</b> · Parcela <span class='hb-mono'>{lancamento.numero_parcela}/{lancamento.total_parcelas}</span><br>"
+        f'<div class="hb-context-bar">'
+        f'<b>{lancamento.descricao}</b> · Parcela <span class="hb-mono">{lancamento.numero_parcela}/{lancamento.total_parcelas}</span><br/>'
         f"Categoria: {lancamento.categoria_nome} · "
-        f"Vencimento: <span class='hb-mono'>{_formatar_data_br(lancamento.data_vencimento)}</span> · "
-        f"Valor original: <span class='hb-mono'><b>{formatar_moeda_brl(lancamento.valor_original)}</b></span>"
+        f'Vencimento: <span class="hb-mono">{_formatar_data_br(lancamento.data_vencimento)}</span> · '
+        f'Valor original: <span class="hb-mono"><b>{formatar_moeda_brl(lancamento.valor_original)}</b></span>'
         f"</div>",
         unsafe_allow_html=True,
     )
     st.caption(
-        "O valor original do título permanecerá preservado para histórico de eventuais juros, multas ou descontos financeiros (RN-FIN-03)."
+        ":material/info: O valor original do título permanecerá preservado para histórico de eventuais juros, multas ou descontos financeiros (RN-FIN-03)."
     )
 
     chaves_formas = list(OPCOES_FORMA_LIQUIDACAO.keys())
@@ -328,7 +332,7 @@ def modal_liquidar_titulo(ator: Usuario, lancamento: LancamentoFinanceiroVisaoDT
                 idx_forma = idx
                 break
 
-    c1, c2, c3 = st.columns([1.4, 1.4, 1.8])
+    c1, c2, c3 = st.columns([1.4, 1.4, 1.8], vertical_alignment="bottom")
     with c1:
         val_pago_float = st.number_input(
             f"Valor efetivo do {acao_verbo.lower()} (R$) *",
@@ -375,6 +379,7 @@ def modal_liquidar_titulo(ator: Usuario, lancamento: LancamentoFinanceiroVisaoDT
     if st.button(
         f"Confirmar {acao_verbo.lower()} do título",
         type="primary",
+        icon=":material/payments:",
         use_container_width=True,
     ):
         try:
@@ -400,45 +405,31 @@ def modal_detalhe_lancamento(ator: Usuario, lancamento_id: uuid.UUID) -> None:
     with SessionLocal() as session:
         d = FinanceiroService().detalhar_lancamento(session, ator, lancamento_id)
 
-    c1, c2, c3 = st.columns(3)
-    with c1:
-        st.caption("NATUREZA E SITUAÇÃO")
-        st.markdown(f"**{d.tipo}** · {_rotulo_situacao_titulo(d)}")
-    with c2:
-        st.caption("ORIGEM E DOCUMENTO")
-        cod = f" ({d.origem_codigo})" if d.origem_codigo else ""
-        st.markdown(
-            f"**{ROTULOS_ORIGEM.get(d.origem, d.origem)}**<span class='hb-mono'>{cod}</span>",
-            unsafe_allow_html=True,
-        )
-    with c3:
-        st.caption("PARCELA")
-        st.markdown(
-            f"<span class='hb-mono'><b>{d.numero_parcela}/{d.total_parcelas}</b></span> · {d.categoria_nome}",
-            unsafe_allow_html=True,
-        )
+    cod = f" ({d.origem_codigo})" if d.origem_codigo else ""
+    st.markdown(
+        f'<div class="hb-context-bar">'
+        f"<b>{d.tipo}</b> · <b>{_rotulo_situacao_titulo(d)}</b> · "
+        f'Origem: <b>{ROTULOS_ORIGEM.get(d.origem, d.origem)}</b><span class="hb-mono">{cod}</span><br/>'
+        f'Parcela <span class="hb-mono"><b>{d.numero_parcela}/{d.total_parcelas}</b></span> · '
+        f"Categoria: <b>{d.categoria_nome}</b>"
+        f"</div>",
+        unsafe_allow_html=True,
+    )
 
     st.markdown(f"**Descrição:** {d.descricao}")
 
-    v1, v2, v3 = st.columns(3)
-    with v1:
-        st.caption("VALOR ORIGINAL")
-        st.markdown(
-            f"<span class='hb-mono'><b>{formatar_moeda_brl(d.valor_original)}</b></span>",
-            unsafe_allow_html=True,
-        )
-    with v2:
-        st.caption("VALOR LIQUIDADO")
-        st.markdown(
-            f"<span class='hb-mono'><b>{formatar_moeda_brl(d.valor_pago)}</b></span>",
-            unsafe_allow_html=True,
-        )
-    with v3:
-        st.caption("VARIAÇÃO NA BAIXA")
-        st.markdown(
-            f"<span class='hb-mono'>{formatar_moeda_brl(d.diferenca_liquidacao)}</span>",
-            unsafe_allow_html=True,
-        )
+    faixa_indicadores(
+        [
+            ("Valor Original", formatar_moeda_brl(d.valor_original), None, "receipt_long"),
+            ("Valor Liquidado", formatar_moeda_brl(d.valor_pago), None, "payments"),
+            (
+                "Variação na Baixa",
+                formatar_moeda_brl(d.diferenca_liquidacao),
+                None,
+                "swap_vert",
+            ),
+        ]
+    )
 
     forma_str = (
         ROTULOS_FORMA_PAGAMENTO_PT.get(d.forma_pagamento, d.forma_pagamento)
@@ -466,8 +457,10 @@ def modal_cancelar_estornar_manual(
 ) -> None:
     ja_pago = lancamento.status == StatusFinanceiro.PAGO.value
     st.markdown(
-        f"Lançamento manual: **{lancamento.descricao}** "
-        f"(<span class='hb-mono'>{formatar_moeda_brl(lancamento.valor_original)}</span>)",
+        f'<div class="hb-context-bar">'
+        f"Lançamento manual: <b>{lancamento.descricao}</b> "
+        f'(<span class="hb-mono">{formatar_moeda_brl(lancamento.valor_original)}</span>)'
+        f"</div>",
         unsafe_allow_html=True,
     )
     if ja_pago:
@@ -492,7 +485,12 @@ def modal_cancelar_estornar_manual(
         if ja_pago
         else "Confirmar cancelamento do título"
     )
-    if st.button(rotulo, type="primary", use_container_width=True):
+    if st.button(
+        rotulo,
+        type="primary",
+        icon=":material/undo:",
+        use_container_width=True,
+    ):
         try:
             dto = CancelamentoLancamentoManualDTO(motivo=motivo)
             SessionLocal = get_session_factory()
@@ -513,8 +511,8 @@ def modal_plano_contas(ator: Usuario) -> None:
     with SessionLocal() as session:
         categorias = fin_svc.listar_categorias(session, ator, apenas_ativas=False)
 
-    rotulo_secao("Nova Categoria Financeira")
-    nc1, nc2, nc3 = st.columns([2.4, 1.4, 1.3])
+    rotulo_secao("Nova Categoria Financeira", icone="account_tree")
+    nc1, nc2, nc3 = st.columns([2.4, 1.4, 1.4], vertical_alignment="bottom")
     with nc1:
         novo_nome = st.text_input(
             "Nome da categoria *",
@@ -532,10 +530,10 @@ def modal_plano_contas(ator: Usuario) -> None:
             key="fin_cat_novo_tipo",
         )
     with nc3:
-        st.write("")
         if st.button(
             "Criar categoria",
             type="primary",
+            icon=":material/add_circle:",
             use_container_width=True,
             key="fin_btn_criar_cat",
         ):
@@ -549,7 +547,7 @@ def modal_plano_contas(ator: Usuario) -> None:
             except (ErroDominio, ValidationError, ValueError) as exc:
                 st.error(_extrair_mensagem_erro(exc))
 
-    rotulo_secao("Categorias Cadastradas")
+    rotulo_secao("Categorias Cadastradas", icone="list_alt")
     df_cat = pd.DataFrame(
         [
             {
@@ -575,7 +573,7 @@ def modal_plano_contas(ator: Usuario) -> None:
         protegida = cat_sel.nome.lower() in CATEGORIAS_SISTEMA_PROTEGIDAS
         if protegida:
             st.caption(
-                f"A categoria '{cat_sel.nome}' alimenta integrações automáticas do ERP e permanece sempre ativa."
+                f":material/lock: A categoria '{cat_sel.nome}' alimenta integrações automáticas do ERP e permanece sempre ativa."
             )
         else:
             rot_acao = (
@@ -583,9 +581,13 @@ def modal_plano_contas(ator: Usuario) -> None:
                 if cat_sel.ativo
                 else f"Reativar '{cat_sel.nome}'"
             )
+            ico_acao = (
+                ":material/block:" if cat_sel.ativo else ":material/check_circle:"
+            )
             if st.button(
                 rot_acao,
                 type="secondary",
+                icon=ico_acao,
                 key=f"btn_toggle_cat_{cat_sel.id}",
             ):
                 try:
@@ -618,91 +620,99 @@ def _render_aba_titulos(
             session, ator, tipo=tipo_fixo.value, apenas_ativas=False
         )
 
-    f1, f2, f3, f4 = st.columns([2.6, 2.0, 1.8, 2.0])
-    with f1:
-        busca = st.text_input(
-            "Buscar por descrição ou código",
-            placeholder="Descrição, VD-..., OS-... ou CP-...",
-            key=f"{prefixo}_busca",
-        )
-    with f2:
-        mapa_sit: dict[str, tuple[Optional[str], bool]] = {
-            "Pendentes + Vencidos (Em aberto)": (StatusFinanceiro.PENDENTE.value, False),
-            "Apenas VENCIDOS (Em atraso)": (None, True),
-            "Todos os status": (None, False),
-            "Liquidados (Pagos)": (StatusFinanceiro.PAGO.value, False),
-            "Cancelados": (StatusFinanceiro.CANCELADO.value, False),
-        }
-        rot_sit = st.selectbox(
-            "Situação",
-            options=list(mapa_sit.keys()),
-            key=f"{prefixo}_sit",
-        )
-        status_filtro, apenas_vencidos = mapa_sit[rot_sit]
-    with f3:
-        mapa_orig: dict[str, Optional[str]] = {
-            "Todas as origens": None,
-            "Venda (Balcão)": OrigemFinanceiro.VENDA.value,
-            "Oficina (OS)": OrigemFinanceiro.OS.value,
-            "Compra (Fornecedor)": OrigemFinanceiro.COMPRA.value,
-            "Avulso (Manual)": OrigemFinanceiro.MANUAL.value,
-        }
-        rot_orig = st.selectbox(
-            "Origem",
-            options=list(mapa_orig.keys()),
-            key=f"{prefixo}_orig",
-        )
-        origem_filtro = mapa_orig[rot_orig]
-    with f4:
-        mapa_cat_f: dict[str, Optional[uuid.UUID]] = {"Todas as categorias": None}
-        for c in categorias:
-            mapa_cat_f[c.nome] = c.id
-        rot_cat_f = st.selectbox(
-            "Categoria",
-            options=list(mapa_cat_f.keys()),
-            key=f"{prefixo}_cat",
-        )
-        categoria_filtro_id = mapa_cat_f[rot_cat_f]
-
-    p_chk, p_campo, p_ini, p_fim = st.columns([1.6, 1.8, 1.6, 1.6])
-    with p_chk:
-        st.write("")
-        filtrar_datas = st.checkbox(
-            "Filtrar datas",
-            value=False,
-            key=f"{prefixo}_chk_dt",
-        )
-    with p_campo:
-        mapa_campo_dt = {
-            "Por vencimento": "vencimento",
-            "Por pagamento": "pagamento",
-            "Por competência": "competencia",
-        }
-        rot_campo_dt = st.selectbox(
-            "Referência de data",
-            options=list(mapa_campo_dt.keys()),
-            disabled=not filtrar_datas,
-            key=f"{prefixo}_campo_dt",
-        )
-        campo_data_escolhido = mapa_campo_dt[rot_campo_dt]
-
     dt_ini: Optional[date] = None
     dt_fim: Optional[date] = None
-    if filtrar_datas:
-        with p_ini:
-            dt_ini = st.date_input(
-                "De",
-                value=date.today() - timedelta(days=30),
-                format="DD/MM/YYYY",
-                key=f"{prefixo}_dt_ini",
+
+    with st.container(border=True):
+        f1, f2, f3, f4 = st.columns(
+            [2.6, 2.0, 1.8, 2.0], vertical_alignment="bottom"
+        )
+        with f1:
+            busca = st.text_input(
+                "Buscar por descrição ou código",
+                placeholder="Descrição, VD-..., OS-... ou CP-...",
+                key=f"{prefixo}_busca",
             )
-        with p_fim:
-            dt_fim = st.date_input(
-                "Até",
-                value=date.today() + timedelta(days=30),
-                format="DD/MM/YYYY",
-                key=f"{prefixo}_dt_fim",
+        with f2:
+            mapa_sit: dict[str, tuple[Optional[str], bool]] = {
+                "Pendentes + Vencidos (Em aberto)": (
+                    StatusFinanceiro.PENDENTE.value,
+                    False,
+                ),
+                "Apenas VENCIDOS (Em atraso)": (None, True),
+                "Todos os status": (None, False),
+                "Liquidados (Pagos)": (StatusFinanceiro.PAGO.value, False),
+                "Cancelados": (StatusFinanceiro.CANCELADO.value, False),
+            }
+            rot_sit = st.selectbox(
+                "Situação",
+                options=list(mapa_sit.keys()),
+                key=f"{prefixo}_sit",
             )
+            status_filtro, apenas_vencidos = mapa_sit[rot_sit]
+        with f3:
+            mapa_orig: dict[str, Optional[str]] = {
+                "Todas as origens": None,
+                "Venda (Balcão)": OrigemFinanceiro.VENDA.value,
+                "Oficina (OS)": OrigemFinanceiro.OS.value,
+                "Compra (Fornecedor)": OrigemFinanceiro.COMPRA.value,
+                "Avulso (Manual)": OrigemFinanceiro.MANUAL.value,
+            }
+            rot_orig = st.selectbox(
+                "Origem",
+                options=list(mapa_orig.keys()),
+                key=f"{prefixo}_orig",
+            )
+            origem_filtro = mapa_orig[rot_orig]
+        with f4:
+            mapa_cat_f: dict[str, Optional[uuid.UUID]] = {"Todas as categorias": None}
+            for c in categorias:
+                mapa_cat_f[c.nome] = c.id
+            rot_cat_f = st.selectbox(
+                "Categoria",
+                options=list(mapa_cat_f.keys()),
+                key=f"{prefixo}_cat",
+            )
+            categoria_filtro_id = mapa_cat_f[rot_cat_f]
+
+        p_chk, p_campo, p_ini, p_fim = st.columns(
+            [1.6, 1.8, 1.6, 1.6], vertical_alignment="bottom"
+        )
+        with p_chk:
+            filtrar_datas = st.checkbox(
+                "Filtrar datas",
+                value=False,
+                key=f"{prefixo}_chk_dt",
+            )
+        with p_campo:
+            mapa_campo_dt = {
+                "Por vencimento": "vencimento",
+                "Por pagamento": "pagamento",
+                "Por competência": "competencia",
+            }
+            rot_campo_dt = st.selectbox(
+                "Referência de data",
+                options=list(mapa_campo_dt.keys()),
+                disabled=not filtrar_datas,
+                key=f"{prefixo}_campo_dt",
+            )
+            campo_data_escolhido = mapa_campo_dt[rot_campo_dt]
+
+        if filtrar_datas:
+            with p_ini:
+                dt_ini = st.date_input(
+                    "De",
+                    value=date.today() - timedelta(days=30),
+                    format="DD/MM/YYYY",
+                    key=f"{prefixo}_dt_ini",
+                )
+            with p_fim:
+                dt_fim = st.date_input(
+                    "Até",
+                    value=date.today() + timedelta(days=30),
+                    format="DD/MM/YYYY",
+                    key=f"{prefixo}_dt_fim",
+                )
 
     assinatura = (
         f"{busca}|{status_filtro}|{apenas_vencidos}|{origem_filtro}|"
@@ -736,6 +746,7 @@ def _render_aba_titulos(
         estado_vazio(
             "Nenhum título encontrado para os filtros selecionados",
             "Altere o filtro de situação acima (ex.: 'Todos os status') ou registre um novo lançamento avulso.",
+            icone="account_balance_wallet",
         )
         return
 
@@ -769,7 +780,7 @@ def _render_aba_titulos(
         l_sel = pag.itens[idx_sel]
         st.markdown(
             f'<div class="hb-context-bar">'
-            f'Selecionado: <b>{l_sel.descricao}</b> · '
+            f"Selecionado: <b>{l_sel.descricao}</b> · "
             f'Venc.: <span class="hb-mono">{_formatar_data_br(l_sel.data_vencimento)}</span> · '
             f'<span class="hb-mono"><b>{formatar_moeda_brl(l_sel.valor_original)}</b></span> · '
             f"{_rotulo_situacao_titulo(l_sel)}"
@@ -777,7 +788,7 @@ def _render_aba_titulos(
             unsafe_allow_html=True,
         )
 
-        b1, b2, b3, _esp = st.columns([2.4, 1.9, 2.5, 3.2])
+        b1, b2, b3, _esp = st.columns([2.5, 2.0, 2.4, 3.1])
         with b1:
             if l_sel.status == StatusFinanceiro.PENDENTE.value:
                 rot_baixa = (
@@ -788,6 +799,7 @@ def _render_aba_titulos(
                 if st.button(
                     rot_baixa,
                     type="primary",
+                    icon=":material/payments:",
                     use_container_width=True,
                     key=f"ctx_liq_{prefixo}_{l_sel.id}",
                 ):
@@ -796,6 +808,7 @@ def _render_aba_titulos(
             if st.button(
                 "Detalhar título",
                 type="secondary",
+                icon=":material/receipt_long:",
                 use_container_width=True,
                 key=f"ctx_det_{prefixo}_{l_sel.id}",
             ):
@@ -813,6 +826,7 @@ def _render_aba_titulos(
                 if st.button(
                     rot_man,
                     type="secondary",
+                    icon=":material/undo:",
                     use_container_width=True,
                     key=f"ctx_canc_man_{prefixo}_{l_sel.id}",
                 ):
@@ -824,7 +838,7 @@ def _render_aba_titulos(
         ):
             doc_ref = f" ({l_sel.origem_codigo})" if l_sel.origem_codigo else ""
             st.caption(
-                f"Integridade protegida (RN-FIN-05): título gerado por {l_sel.origem}{doc_ref}. "
+                f":material/shield: Integridade protegida (RN-FIN-05): título gerado por {l_sel.origem}{doc_ref}. "
                 "Eventual cancelamento deve ser feito no módulo de origem para sincronizar o Estoque."
             )
 
@@ -849,61 +863,67 @@ def _render_aba_fluxo_caixa(ator: Usuario) -> None:
     else:
         fim_mes = date(hoje.year, hoje.month + 1, 1) - timedelta(days=1)
 
-    c_per, c_agrup, c_ini, c_fim = st.columns([2.4, 1.6, 1.5, 1.5])
-    with c_per:
-        opcoes_horizonte = [
-            "Mês atual completo",
-            "Últimos 30 dias + Próximos 30 dias",
-            "Próximos 60 dias (Projeção)",
-            "Últimos 6 meses (Histórico + Mês atual)",
-            "Intervalo personalizado",
-        ]
-        horizonte = st.selectbox(
-            "Horizonte de análise",
-            options=opcoes_horizonte,
-            key="fcx_horizonte",
+    with st.container(border=True):
+        c_per, c_agrup, c_ini, c_fim = st.columns(
+            [2.4, 1.6, 1.5, 1.5], vertical_alignment="bottom"
         )
-    with c_agrup:
-        mapa_agrup = {
-            "Automático": None,
-            "Diário": "DIARIO",
-            "Mensal": "MENSAL",
-        }
-        rot_agrup = st.selectbox(
-            "Agrupamento temporal",
-            options=list(mapa_agrup.keys()),
-            key="fcx_agrup",
-        )
-        agrupamento = mapa_agrup[rot_agrup]
+        with c_per:
+            opcoes_horizonte = [
+                "Mês atual completo",
+                "Últimos 30 dias + Próximos 30 dias",
+                "Próximos 60 dias (Projeção)",
+                "Últimos 6 meses (Histórico + Mês atual)",
+                "Intervalo personalizado",
+            ]
+            horizonte = st.selectbox(
+                "Horizonte de análise",
+                options=opcoes_horizonte,
+                key="fcx_horizonte",
+            )
+        with c_agrup:
+            mapa_agrup = {
+                "Automático": None,
+                "Diário": "DIARIO",
+                "Mensal": "MENSAL",
+            }
+            rot_agrup = st.selectbox(
+                "Agrupamento temporal",
+                options=list(mapa_agrup.keys()),
+                key="fcx_agrup",
+            )
+            agrupamento = mapa_agrup[rot_agrup]
 
-    if horizonte == "Mês atual completo":
-        dt_ini_padrao, dt_fim_padrao = inicio_mes, fim_mes
-    elif horizonte == "Últimos 30 dias + Próximos 30 dias":
-        dt_ini_padrao, dt_fim_padrao = hoje - timedelta(days=30), hoje + timedelta(days=30)
-    elif horizonte == "Próximos 60 dias (Projeção)":
-        dt_ini_padrao, dt_fim_padrao = hoje, hoje + timedelta(days=60)
-    elif horizonte == "Últimos 6 meses (Histórico + Mês atual)":
-        dt_ini_padrao, dt_fim_padrao = hoje - timedelta(days=180), fim_mes
-    else:
-        dt_ini_padrao, dt_fim_padrao = inicio_mes, fim_mes
+        if horizonte == "Mês atual completo":
+            dt_ini_padrao, dt_fim_padrao = inicio_mes, fim_mes
+        elif horizonte == "Últimos 30 dias + Próximos 30 dias":
+            dt_ini_padrao, dt_fim_padrao = (
+                hoje - timedelta(days=30),
+                hoje + timedelta(days=30),
+            )
+        elif horizonte == "Próximos 60 dias (Projeção)":
+            dt_ini_padrao, dt_fim_padrao = hoje, hoje + timedelta(days=60)
+        elif horizonte == "Últimos 6 meses (Histórico + Mês atual)":
+            dt_ini_padrao, dt_fim_padrao = hoje - timedelta(days=180), fim_mes
+        else:
+            dt_ini_padrao, dt_fim_padrao = inicio_mes, fim_mes
 
-    personalizado = horizonte == "Intervalo personalizado"
-    with c_ini:
-        dt_ini = st.date_input(
-            "Data inicial",
-            value=dt_ini_padrao,
-            format="DD/MM/YYYY",
-            disabled=not personalizado,
-            key="fcx_dt_ini",
-        )
-    with c_fim:
-        dt_fim = st.date_input(
-            "Data final",
-            value=dt_fim_padrao,
-            format="DD/MM/YYYY",
-            disabled=not personalizado,
-            key="fcx_dt_fim",
-        )
+        personalizado = horizonte == "Intervalo personalizado"
+        with c_ini:
+            dt_ini = st.date_input(
+                "Data inicial",
+                value=dt_ini_padrao,
+                format="DD/MM/YYYY",
+                disabled=not personalizado,
+                key="fcx_dt_ini",
+            )
+        with c_fim:
+            dt_fim = st.date_input(
+                "Data final",
+                value=dt_fim_padrao,
+                format="DD/MM/YYYY",
+                disabled=not personalizado,
+                key="fcx_dt_fim",
+            )
 
     dt_ini_efetiva = dt_ini if personalizado else dt_ini_padrao
     dt_fim_efetiva = dt_fim if personalizado else dt_fim_padrao
@@ -927,31 +947,36 @@ def _render_aba_fluxo_caixa(ator: Usuario) -> None:
                 "Saldo Inicial (Caixa)",
                 formatar_moeda_brl(fluxo.saldo_inicial_realizado),
                 f"Acumulado antes de {_formatar_data_br(fluxo.data_inicial)}",
+                "savings",
             ),
             (
                 "Resultado Realizado",
                 formatar_moeda_brl(fluxo.resultado_realizado_periodo),
                 f"+{formatar_moeda_brl(fluxo.entradas_realizadas_periodo)} / -{formatar_moeda_brl(fluxo.saidas_realizadas_periodo)}",
+                "swap_vert",
             ),
             (
                 "Saldo Realizado Final",
                 formatar_moeda_brl(fluxo.saldo_final_realizado),
                 "Apenas títulos já liquidados",
+                "account_balance",
             ),
             (
                 "Pendências no Período",
                 formatar_moeda_brl(fluxo.a_receber_periodo - fluxo.a_pagar_periodo),
                 f"Receber {formatar_moeda_brl(fluxo.a_receber_periodo)} · Pagar {formatar_moeda_brl(fluxo.a_pagar_periodo)}",
+                "schedule",
             ),
             (
                 "Saldo Final Projetado",
                 formatar_moeda_brl(fluxo.saldo_final_projetado),
                 f"Posição estimada em {_formatar_data_br(fluxo.data_final)}",
+                "trending_up",
             ),
         ]
     )
 
-    rotulo_secao("Conciliação Consolidada por Módulo de Origem")
+    rotulo_secao("Conciliação Consolidada por Módulo de Origem", icone="hub")
     df_origens = pd.DataFrame(
         [
             {
@@ -969,12 +994,14 @@ def _render_aba_fluxo_caixa(ator: Usuario) -> None:
     st.dataframe(df_origens, width="stretch", hide_index=True)
 
     rotulo_secao(
-        f"Evolução Temporal ({'Diária' if fluxo.agrupamento == 'DIARIO' else 'Mensal'}) — Realizado vs. Projetado"
+        f"Evolução Temporal ({'Diária' if fluxo.agrupamento == 'DIARIO' else 'Mensal'}) — Realizado vs. Projetado",
+        icone="stacked_bar_chart",
     )
     if not fluxo.serie_temporal:
         estado_vazio(
             "Sem movimentações financeiras neste intervalo",
             "Amplie o horizonte de datas acima ou registre operações comerciais/avulsas.",
+            icone="query_stats",
         )
         return
 
@@ -997,7 +1024,7 @@ def _render_aba_fluxo_caixa(ator: Usuario) -> None:
             x=rotulos_x,
             y=entradas_tot,
             name="Entradas (Realizado + A Receber)",
-            marker_color="#2E5A44",
+            marker_color="#F4EDE0",
         )
     )
     fig.add_trace(
@@ -1005,7 +1032,7 @@ def _render_aba_fluxo_caixa(ator: Usuario) -> None:
             x=rotulos_x,
             y=saidas_tot,
             name="Saídas (Realizado + A Pagar)",
-            marker_color="#8C877D",
+            marker_color="#3A517D",
         )
     )
     fig.add_trace(
@@ -1014,17 +1041,17 @@ def _render_aba_fluxo_caixa(ator: Usuario) -> None:
             y=saldo_acum,
             name="Saldo Acumulado Projetado",
             mode="lines+markers",
-            line={"color": "#C84B31", "width": 2.5},
-            marker={"size": 6, "color": "#C84B31"},
+            line={"color": "#FF5C4D", "width": 3},
+            marker={"size": 7, "color": "#FF5C4D"},
         )
     )
     fig.update_layout(
         barmode="group",
-        height=340,
-        margin={"l": 16, "r": 16, "t": 24, "b": 24},
-        paper_bgcolor="rgba(0,0,0,0)",
-        plot_bgcolor="rgba(0,0,0,0)",
-        font={"family": "Plus Jakarta Sans, sans-serif", "color": "#181816", "size": 12},
+        height=350,
+        margin={"l": 16, "r": 16, "t": 28, "b": 24},
+        paper_bgcolor="#1D2E52",
+        plot_bgcolor="#1D2E52",
+        font={"family": "Plus Jakarta Sans, sans-serif", "color": "#F4EDE0", "size": 12},
         legend={
             "orientation": "h",
             "yanchor": "bottom",
@@ -1032,10 +1059,15 @@ def _render_aba_fluxo_caixa(ator: Usuario) -> None:
             "xanchor": "left",
             "x": 0,
         },
-        yaxis={"gridcolor": "#DFDBD2", "zerolinecolor": "#C9C4B9", "tickprefix": "R$ "},
+        yaxis={
+            "gridcolor": "rgba(244, 237, 224, 0.14)",
+            "zerolinecolor": "rgba(244, 237, 224, 0.30)",
+            "tickprefix": "R$ ",
+        },
         xaxis={"showgrid": False},
     )
-    st.plotly_chart(fig, use_container_width=True)
+    with st.container(border=True):
+        st.plotly_chart(fig, use_container_width=True)
 
     df_serie = pd.DataFrame(
         [
@@ -1068,14 +1100,42 @@ def render() -> None:
         st.error("Acesso não autorizado a este módulo.")
         return
 
-    cabecalho_pagina(
-        "Gestão Financeira e Fluxo de Caixa",
-        "Consolidação de Contas a Receber, Contas a Pagar, despesas operacionais avulsas e projeção de tesouraria.",
-    )
-
     SessionLocal = get_session_factory()
     fin_svc = FinanceiroService()
     pode_operar = tem_permissao(usuario_efetivo, AcaoPermissao.OPERAR_FINANCEIRO)
+
+    if pode_operar:
+        col_hdr, col_cat, col_novo = st.columns(
+            [5.3, 2.1, 2.6], vertical_alignment="center"
+        )
+        with col_hdr:
+            cabecalho_pagina(
+                "Gestão Financeira e Fluxo de Caixa",
+                "Consolidação de Contas a Receber, Contas a Pagar, despesas operacionais avulsas e projeção de tesouraria.",
+                icone="account_balance_wallet",
+            )
+        with col_cat:
+            if st.button(
+                "Plano de contas",
+                type="secondary",
+                icon=":material/account_tree:",
+                use_container_width=True,
+            ):
+                modal_plano_contas(usuario_efetivo)
+        with col_novo:
+            if st.button(
+                "Novo lançamento avulso",
+                type="primary",
+                icon=":material/add_card:",
+                use_container_width=True,
+            ):
+                modal_novo_lancamento_manual(usuario_efetivo)
+    else:
+        cabecalho_pagina(
+            "Gestão Financeira e Fluxo de Caixa",
+            "Consolidação de Contas a Receber, Contas a Pagar, despesas operacionais avulsas e projeção de tesouraria.",
+            icone="account_balance_wallet",
+        )
 
     with SessionLocal() as session:
         resumo = fin_svc.obter_resumo_painel(session, usuario_efetivo)
@@ -1097,47 +1157,34 @@ def render() -> None:
                 "Saldo Atual em Caixa",
                 formatar_moeda_brl(resumo.saldo_atual_caixa),
                 "Entradas pagas − Saídas pagas",
+                "account_balance_wallet",
             ),
             (
                 "Contas a Receber",
                 formatar_moeda_brl(resumo.a_receber_pendente),
                 det_rec_venc,
+                "south_west",
             ),
             (
                 "Contas a Pagar",
                 formatar_moeda_brl(resumo.a_pagar_pendente),
                 det_pag_venc,
+                "north_east",
             ),
             (
                 "Resultado Realizado (Mês)",
                 formatar_moeda_brl(resumo.resultado_realizado_mes),
                 f"+{formatar_moeda_brl(resumo.receitas_pagas_mes)} / -{formatar_moeda_brl(resumo.despesas_pagas_mes)}",
+                "monitoring",
             ),
         ]
     )
 
-    if pode_operar:
-        _esp, col_cat, col_novo = st.columns([5.2, 2.2, 2.6])
-        with col_cat:
-            if st.button(
-                "Plano de contas",
-                type="secondary",
-                use_container_width=True,
-            ):
-                modal_plano_contas(usuario_efetivo)
-        with col_novo:
-            if st.button(
-                "Novo lançamento avulso",
-                type="primary",
-                use_container_width=True,
-            ):
-                modal_novo_lancamento_manual(usuario_efetivo)
-
     aba_receber, aba_pagar, aba_fluxo = st.tabs(
         [
-            "Contas a Receber",
-            "Contas a Pagar",
-            "Fluxo de Caixa (Realizado vs. Projetado)",
+            ":material/south_west: Contas a Receber",
+            ":material/north_east: Contas a Pagar",
+            ":material/stacked_bar_chart: Fluxo de Caixa (Realizado vs. Projetado)",
         ]
     )
 

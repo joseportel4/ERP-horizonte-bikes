@@ -148,7 +148,7 @@ def _render_bloco_pagamento_venda(
     cliente_selecionado_id: Optional[uuid.UUID],
     prefixo_key: str,
 ) -> tuple[CondicaoPagamentoDTO, Optional[str]]:
-    rotulo_secao("Condição de Pagamento (Contas a Receber)")
+    rotulo_secao("Condição de Pagamento (Contas a Receber)", icone="payments")
 
     rot_forma = st.selectbox(
         "Forma de pagamento *",
@@ -163,14 +163,14 @@ def _render_bloco_pagamento_venda(
         primeiro_vencimento = date.today()
         intervalo_dias = 0
         st.caption(
-            "Liquidação imediata à vista: o lançamento de Contas a Receber nascerá quitado na data de hoje."
+            ":material/bolt: Liquidação imediata à vista: o lançamento de Contas a Receber nascerá quitado na data de hoje."
         )
     else:
         if cliente_selecionado_id is None:
             st.warning(
                 "Modalidades a prazo ou parceladas exigem a seleção de um cliente cadastrado (RN-VEN-02)."
             )
-        p1, p2, p3 = st.columns([1.2, 1.5, 1.3])
+        p1, p2, p3 = st.columns([1.2, 1.5, 1.3], vertical_alignment="bottom")
         with p1:
             total_parcelas = int(
                 st.number_input(
@@ -266,7 +266,7 @@ def modal_venda_orcamento(
         vendedores = ven_svc.listar_vendedores_elegiveis(session, ator)
 
     # 1. Cliente e Vendedor Responsável
-    c_cli, c_vend = st.columns([2.1, 1.4])
+    c_cli, c_vend = st.columns([2.1, 1.4], vertical_alignment="bottom")
     with c_cli:
         termo_cli = st.text_input(
             "Pesquisar cliente ativo (nome, CPF/CNPJ ou telefone)",
@@ -334,7 +334,7 @@ def modal_venda_orcamento(
     )
 
     # 2. Busca Rápida de Produtos de Revenda (LIMIT 20 — bloqueia INSUMO_OFICINA na origem)
-    rotulo_secao("Adicionar Produtos de Revenda")
+    rotulo_secao("Adicionar Produtos de Revenda", icone="add_shopping_cart")
     termo_prod = st.text_input(
         "Buscar produto de revenda ativo (SKU, nome ou localização)",
         placeholder="Digite o SKU ou nome da bicicleta/peça/acessório...",
@@ -361,7 +361,7 @@ def modal_venda_orcamento(
         )
         prod_sel = mapa_prod[rot_prod]
 
-        ic1, ic2, ic3 = st.columns([1.1, 1.3, 1.6])
+        ic1, ic2, ic3 = st.columns([1.1, 1.3, 1.6], vertical_alignment="bottom")
         with ic1:
             qtd_add = int(
                 st.number_input(
@@ -380,10 +380,10 @@ def modal_venda_orcamento(
                 key=f"ven_modal_preco_fixo_{prod_sel.sku}",
             )
         with ic3:
-            st.write("")
             if st.button(
                 "Adicionar ao carrinho",
                 type="secondary",
+                icon=":material/add_shopping_cart:",
                 use_container_width=True,
                 key="ven_btn_add_item",
             ):
@@ -424,7 +424,7 @@ def modal_venda_orcamento(
     subtotal_carrinho = Decimal("0.00")
     itens_sem_saldo: list[str] = []
 
-    rotulo_secao("Itens Selecionados")
+    rotulo_secao("Itens Selecionados", icone="shopping_bag")
     if not carrinho_atual:
         st.caption("Carrinho vazio. Adicione ao menos 1 produto acima.")
     else:
@@ -436,7 +436,9 @@ def modal_venda_orcamento(
             sub_d = (Decimal(qtd_i) * preco_d).quantize(Decimal("0.01"))
             subtotal_carrinho += sub_d
             if qtd_i > est_i:
-                itens_sem_saldo.append(f"{it['sku']} (solicitado {qtd_i}, disponível {est_i})")
+                itens_sem_saldo.append(
+                    f"{it['sku']} (solicitado {qtd_i}, disponível {est_i})"
+                )
             linhas_car.append(
                 {
                     "#": idx,
@@ -452,11 +454,11 @@ def modal_venda_orcamento(
 
         if itens_sem_saldo:
             st.caption(
-                f"Atenção de estoque: {', '.join(itens_sem_saldo)}. "
+                f":material/warning: Atenção de estoque: {', '.join(itens_sem_saldo)}. "
                 "É permitido salvar como orçamento, mas o faturamento exigirá saldo disponível."
             )
 
-        rc1, rc2, _esp = st.columns([2.6, 1.4, 2.0])
+        rc1, rc2, _esp = st.columns([2.6, 1.5, 1.9], vertical_alignment="center")
         with rc1:
             opcoes_rem = {
                 f"Remover #{i + 1}: {it['sku']}": i
@@ -472,6 +474,7 @@ def modal_venda_orcamento(
             if st.button(
                 "Remover item",
                 type="secondary",
+                icon=":material/delete:",
                 use_container_width=True,
                 key="ven_btn_rem_item",
             ):
@@ -480,7 +483,7 @@ def modal_venda_orcamento(
                 st.rerun()
 
     # Bloco de Desconto e Resumo Comercial
-    rotulo_secao("Desconto e Totalização")
+    rotulo_secao("Desconto e Totalização", icone="sell")
     desc_padrao_float = (
         float(detalhe_edicao.desconto) if edicao and detalhe_edicao else 0.0
     )
@@ -489,7 +492,7 @@ def modal_venda_orcamento(
             Decimal("0.01"), rounding=ROUND_HALF_UP
         )
     )
-    d1, d2 = st.columns([1.8, 2.2])
+    d1, d2 = st.columns([1.8, 2.2], vertical_alignment="center")
     with d1:
         desconto_float = st.number_input(
             f"Desconto em R$ (alçada atual até {int(teto_perc)}%)",
@@ -513,10 +516,10 @@ def modal_venda_orcamento(
 
     with d2:
         st.markdown(
-            f"<div class='hb-context-bar' style='margin-top:0.25rem;'>"
-            f"Subtotal: <span class='hb-mono'>{formatar_moeda_brl(subtotal_carrinho)}</span> · "
-            f"Desconto: <span class='hb-mono'>{formatar_moeda_brl(desconto_dec)} ({perc_aplicado:.2f}%)</span><br>"
-            f"Total final: <span class='hb-mono'><b>{formatar_moeda_brl(total_liquido)}</b></span>"
+            f'<div class="hb-context-bar" style="margin:0;">'
+            f'Subtotal: <span class="hb-mono">{formatar_moeda_brl(subtotal_carrinho)}</span> · '
+            f'Desconto: <span class="hb-mono">{formatar_moeda_brl(desconto_dec)} ({perc_aplicado:.2f}%)</span><br/>'
+            f'Total final: <span class="hb-mono"><b>{formatar_moeda_brl(total_liquido)}</b></span>'
             f"</div>",
             unsafe_allow_html=True,
         )
@@ -550,8 +553,18 @@ def modal_venda_orcamento(
             else "Salvar apenas como orçamento"
         )
     )
+    icone_acao = (
+        ":material/save:"
+        if edicao
+        else (":material/check_circle:" if ja_faturar else ":material/request_quote:")
+    )
 
-    if st.button(rotulo_acao, type="primary", use_container_width=True):
+    if st.button(
+        rotulo_acao,
+        type="primary",
+        icon=icone_acao,
+        use_container_width=True,
+    ):
         try:
             itens_dto = [
                 ItemVendaWriteDTO(
@@ -604,8 +617,10 @@ def modal_concluir_orcamento(ator: Usuario, venda_id: uuid.UUID) -> None:
         detalhe = ven_svc.detalhar_venda(session, ator, venda_id)
 
     st.markdown(
-        f"Orçamento <span class='hb-mono'><b>{detalhe.codigo}</b></span> · "
-        f"Vendedor(a): **{detalhe.vendedor_nome}**",
+        f'<div class="hb-context-bar">'
+        f'Orçamento <span class="hb-mono"><b>{detalhe.codigo}</b></span> · '
+        f"Vendedor(a): <b>{detalhe.vendedor_nome}</b>"
+        f"</div>",
         unsafe_allow_html=True,
     )
 
@@ -662,10 +677,10 @@ def modal_concluir_orcamento(ator: Usuario, venda_id: uuid.UUID) -> None:
     cli_sel = mapa_cli[rot_cli]
 
     st.markdown(
-        f"<div class='hb-context-bar'>"
-        f"Subtotal: <span class='hb-mono'>{formatar_moeda_brl(detalhe.subtotal)}</span> · "
-        f"Desconto: <span class='hb-mono'>{formatar_moeda_brl(detalhe.desconto)} ({detalhe.percentual_desconto:.2f}%)</span> · "
-        f"Total a faturar: <span class='hb-mono'><b>{formatar_moeda_brl(detalhe.valor_total)}</b></span>"
+        f'<div class="hb-context-bar">'
+        f'Subtotal: <span class="hb-mono">{formatar_moeda_brl(detalhe.subtotal)}</span> · '
+        f'Desconto: <span class="hb-mono">{formatar_moeda_brl(detalhe.desconto)} ({detalhe.percentual_desconto:.2f}%)</span> · '
+        f'Total a faturar: <span class="hb-mono"><b>{formatar_moeda_brl(detalhe.valor_total)}</b></span>'
         f"</div>",
         unsafe_allow_html=True,
     )
@@ -679,6 +694,7 @@ def modal_concluir_orcamento(ator: Usuario, venda_id: uuid.UUID) -> None:
     if st.button(
         "Confirmar faturamento e baixar estoque",
         type="primary",
+        icon=":material/check_circle:",
         use_container_width=True,
     ):
         try:
@@ -706,24 +722,16 @@ def modal_detalhe_venda(ator: Usuario, venda_id: uuid.UUID) -> None:
 
     pode_ver_custo = tem_permissao(ator, AcaoPermissao.VER_PRECO_CUSTO)
 
-    c1, c2, c3 = st.columns(3)
-    with c1:
-        st.caption("CÓDIGO E STATUS")
-        st.markdown(
-            f"<span class='hb-mono'><b>{d.codigo}</b></span> · "
-            f"{ROTULOS_STATUS_VENDA.get(d.status, d.status)}",
-            unsafe_allow_html=True,
-        )
-    with c2:
-        st.caption("CLIENTE")
-        doc = f" ({d.cliente_documento})" if d.cliente_documento else ""
-        st.markdown(f"**{d.cliente_nome}**{doc}")
-    with c3:
-        st.caption("TOTAL LÍQUIDO")
-        st.markdown(
-            f"<span class='hb-mono'><b>{formatar_moeda_brl(d.valor_total)}</b></span>",
-            unsafe_allow_html=True,
-        )
+    doc = f" ({d.cliente_documento})" if d.cliente_documento else ""
+    st.markdown(
+        f'<div class="hb-context-bar">'
+        f'<span class="hb-mono"><b>{d.codigo}</b></span> · '
+        f"Status: <b>{ROTULOS_STATUS_VENDA.get(d.status, d.status)}</b> · "
+        f'Total líquido: <span class="hb-mono"><b>{formatar_moeda_brl(d.valor_total)}</b></span><br/>'
+        f"Cliente: <b>{d.cliente_nome}</b>{doc}"
+        f"</div>",
+        unsafe_allow_html=True,
+    )
 
     forma_str = (
         ROTULOS_FORMA_PAGAMENTO_PT.get(d.forma_pagamento, d.forma_pagamento)
@@ -741,9 +749,9 @@ def modal_detalhe_venda(ator: Usuario, venda_id: uuid.UUID) -> None:
 
     if pode_ver_custo and d.margem_bruta_valor is not None:
         st.markdown(
-            f"<div class='hb-context-bar'>"
-            f"Visão Gerencial — CMV congelado: <span class='hb-mono'>{formatar_moeda_brl(d.custo_total_momento)}</span> · "
-            f"Margem bruta apurada: <span class='hb-mono'><b>{formatar_moeda_brl(d.margem_bruta_valor)}</b></span>"
+            f'<div class="hb-context-bar">'
+            f'Visão Gerencial — CMV congelado: <span class="hb-mono">{formatar_moeda_brl(d.custo_total_momento)}</span> · '
+            f'Margem bruta apurada: <span class="hb-mono"><b>{formatar_moeda_brl(d.margem_bruta_valor)}</b></span>'
             f"</div>",
             unsafe_allow_html=True,
         )
@@ -756,6 +764,7 @@ def modal_detalhe_venda(ator: Usuario, venda_id: uuid.UUID) -> None:
             file_name=f"{d.codigo}.pdf",
             mime="application/pdf",
             type="primary",
+            icon=":material/picture_as_pdf:",
             use_container_width=True,
             key=f"dl_pdf_modal_{d.id}",
         )
@@ -765,7 +774,7 @@ def modal_detalhe_venda(ator: Usuario, venda_id: uuid.UUID) -> None:
     if d.motivo_cancelamento:
         st.warning(f"Motivo do cancelamento/estorno: {d.motivo_cancelamento}")
 
-    rotulo_secao("Itens da Operação")
+    rotulo_secao("Itens da Operação", icone="shopping_bag")
     linhas_itens = []
     for it in d.itens:
         linha: dict[str, Any] = {
@@ -782,7 +791,7 @@ def modal_detalhe_venda(ator: Usuario, venda_id: uuid.UUID) -> None:
     st.dataframe(pd.DataFrame(linhas_itens), width="stretch", hide_index=True)
 
     if d.parcelas:
-        rotulo_secao("Títulos Financeiros Vinculados")
+        rotulo_secao("Títulos Financeiros Vinculados", icone="account_balance_wallet")
         df_parc = pd.DataFrame(
             [
                 {
@@ -803,8 +812,10 @@ def modal_detalhe_venda(ator: Usuario, venda_id: uuid.UUID) -> None:
 def modal_cancelar_estornar_venda(ator: Usuario, venda: VendaVisaoDTO) -> None:
     eh_estorno = venda.status == StatusVenda.CONCLUIDA.value
     st.markdown(
-        f"Operação sobre <span class='hb-mono'><b>{venda.codigo}</b></span> · "
-        f"**{venda.cliente_nome}** (<span class='hb-mono'>{formatar_moeda_brl(venda.valor_total)}</span>)",
+        f'<div class="hb-context-bar">'
+        f'Operação sobre <span class="hb-mono"><b>{venda.codigo}</b></span> · '
+        f'<b>{venda.cliente_nome}</b> (<span class="hb-mono">{formatar_moeda_brl(venda.valor_total)}</span>)'
+        f"</div>",
         unsafe_allow_html=True,
     )
     if eh_estorno:
@@ -830,7 +841,12 @@ def modal_cancelar_estornar_venda(ator: Usuario, venda: VendaVisaoDTO) -> None:
         if eh_estorno
         else "Confirmar cancelamento do orçamento"
     )
-    if st.button(rotulo_btn, type="primary", use_container_width=True):
+    if st.button(
+        rotulo_btn,
+        type="primary",
+        icon=":material/undo:",
+        use_container_width=True,
+    ):
         try:
             dto = CancelamentoVendaDTO(motivo=motivo)
             SessionLocal = get_session_factory()
@@ -854,15 +870,34 @@ def render() -> None:
         st.error("Acesso não autorizado a este módulo.")
         return
 
-    cabecalho_pagina(
-        "Vendas de Balcão e Orçamentos",
-        "Ponto de venda (PDV), controle de cotações, integração com estoque/financeiro e comprovantes em PDF.",
-    )
-
     SessionLocal = get_session_factory()
     ven_svc = VendaService()
     pode_operar = tem_permissao(usuario_efetivo, AcaoPermissao.OPERAR_VENDAS)
     pode_estornar = tem_permissao(usuario_efetivo, AcaoPermissao.ESTORNAR_OPERACAO)
+
+    if pode_operar:
+        col_hdr, col_novo = st.columns([7.2, 2.8], vertical_alignment="center")
+        with col_hdr:
+            cabecalho_pagina(
+                "Vendas de Balcão e Orçamentos",
+                "Ponto de venda (PDV), controle de cotações, integração com estoque/financeiro e comprovantes em PDF.",
+                icone="point_of_sale",
+            )
+        with col_novo:
+            if st.button(
+                "Nova venda / orçamento",
+                type="primary",
+                icon=":material/add_shopping_cart:",
+                use_container_width=True,
+            ):
+                _limpar_carrinho_modal()
+                modal_venda_orcamento(usuario_efetivo)
+    else:
+        cabecalho_pagina(
+            "Vendas de Balcão e Orçamentos",
+            "Ponto de venda (PDV), controle de cotações, integração com estoque/financeiro e comprovantes em PDF.",
+            icone="point_of_sale",
+        )
 
     # Faixa de download rápido quando uma venda acabou de ser concluída nesta sessão
     id_recem_str = st.session_state.get(CHAVE_ULTIMA_VENDA_CONCLUIDA)
@@ -873,13 +908,15 @@ def render() -> None:
                     session, usuario_efetivo, uuid.UUID(str(id_recem_str))
                 )
             if det_recem.status == StatusVenda.CONCLUIDA.value:
-                b_msg, b_pdf, b_fechar = st.columns([5.2, 2.8, 1.2])
+                b_msg, b_pdf, b_fechar = st.columns(
+                    [5.4, 2.8, 1.4], vertical_alignment="center"
+                )
                 with b_msg:
                     st.markdown(
-                        f"<div class='hb-context-bar'>"
-                        f"Venda <span class='hb-mono'><b>{det_recem.codigo}</b></span> concluída · "
+                        f'<div class="hb-context-bar">'
+                        f'Venda <span class="hb-mono"><b>{det_recem.codigo}</b></span> concluída · '
                         f"Cliente: <b>{det_recem.cliente_nome}</b> · "
-                        f"Total: <span class='hb-mono'>{formatar_moeda_brl(det_recem.valor_total)}</span>"
+                        f'Total: <span class="hb-mono">{formatar_moeda_brl(det_recem.valor_total)}</span>'
                         f"</div>",
                         unsafe_allow_html=True,
                     )
@@ -890,6 +927,7 @@ def render() -> None:
                         file_name=f"{det_recem.codigo}.pdf",
                         mime="application/pdf",
                         type="primary",
+                        icon=":material/picture_as_pdf:",
                         use_container_width=True,
                         key="btn_dl_recem_concluida",
                     )
@@ -897,6 +935,7 @@ def render() -> None:
                     if st.button(
                         "Ocultar",
                         type="secondary",
+                        icon=":material/close:",
                         use_container_width=True,
                         key="btn_fechar_aviso_recem",
                     ):
@@ -914,81 +953,76 @@ def render() -> None:
                 "Orçamentos em Aberto",
                 str(resumo.orcamentos_abertos),
                 "Aguardando fechamento",
+                "request_quote",
             ),
             (
                 "Vendas no Mês",
                 str(resumo.vendas_concluidas_mes),
                 "Operações faturadas",
+                "shopping_bag",
             ),
             (
                 "Faturamento (Mês)",
                 formatar_moeda_brl(resumo.faturamento_mes),
                 "Receita comercial de balcão",
+                "payments",
             ),
             (
                 "Ticket Médio (Mês)",
                 formatar_moeda_brl(resumo.ticket_medio_mes),
                 "Média por venda concluída",
+                "analytics",
             ),
         ]
     )
 
-    if pode_operar:
-        _esp, col_novo = st.columns([7.2, 2.8])
-        with col_novo:
-            if st.button(
-                "Nova venda / orçamento",
-                type="primary",
-                use_container_width=True,
-            ):
-                _limpar_carrinho_modal()
-                modal_venda_orcamento(usuario_efetivo)
-
-    f1, f2, f3 = st.columns([3.2, 2.0, 1.8])
-    with f1:
-        busca = st.text_input(
-            "Buscar venda ou orçamento",
-            placeholder="Código VD-..., nome/CPF do cliente ou vendedor...",
-            key="ven_filtro_busca",
-        )
-    with f2:
-        mapa_status: dict[str, Optional[str]] = {
-            "Todos os status": None,
-            "Orçamentos em aberto": StatusVenda.ORCAMENTO.value,
-            "Vendas concluídas": StatusVenda.CONCLUIDA.value,
-            "Canceladas / Estornadas": StatusVenda.CANCELADA.value,
-        }
-        rot_status = st.selectbox(
-            "Status",
-            options=list(mapa_status.keys()),
-            key="ven_filtro_status",
-        )
-        status_escolhido = mapa_status[rot_status]
-    with f3:
-        filtrar_periodo = st.checkbox(
-            "Filtrar por período",
-            value=False,
-            key="ven_chk_periodo",
-        )
-
     dt_ini: Optional[date] = None
     dt_fim: Optional[date] = None
-    if filtrar_periodo:
-        d1, d2, _ = st.columns([1.8, 1.8, 4.4])
-        with d1:
-            dt_ini = st.date_input(
-                "Data inicial",
-                value=date.today() - timedelta(days=30),
-                format="DD/MM/YYYY",
-                key="ven_dt_ini",
+
+    with st.container(border=True):
+        f1, f2, f3 = st.columns([3.2, 2.0, 1.8], vertical_alignment="bottom")
+        with f1:
+            busca = st.text_input(
+                "Buscar venda ou orçamento",
+                placeholder="Código VD-..., nome/CPF do cliente ou vendedor...",
+                key="ven_filtro_busca",
             )
-        with d2:
-            dt_fim = st.date_input(
-                "Data final",
-                value=date.today(),
-                format="DD/MM/YYYY",
-                key="ven_dt_fim",
+        with f2:
+            mapa_status: dict[str, Optional[str]] = {
+                "Todos os status": None,
+                "Orçamentos em aberto": StatusVenda.ORCAMENTO.value,
+                "Vendas concluídas": StatusVenda.CONCLUIDA.value,
+                "Canceladas / Estornadas": StatusVenda.CANCELADA.value,
+            }
+            rot_status = st.selectbox(
+                "Status",
+                options=list(mapa_status.keys()),
+                key="ven_filtro_status",
             )
+            status_escolhido = mapa_status[rot_status]
+        with f3:
+            filtrar_periodo = st.checkbox(
+                "Filtrar por período",
+                value=False,
+                key="ven_chk_periodo",
+            )
+
+        if filtrar_periodo:
+            d1, d2, _ = st.columns([1.8, 1.8, 4.4], vertical_alignment="bottom")
+            with d1:
+                dt_ini = st.date_input(
+                    "Data inicial",
+                    value=date.today() - timedelta(days=30),
+                    format="DD/MM/YYYY",
+                    key="ven_dt_ini",
+                )
+            with d2:
+                dt_fim = st.date_input(
+                    "Data final",
+                    value=date.today(),
+                    format="DD/MM/YYYY",
+                    key="ven_dt_fim",
+                )
 
     assinatura = f"{busca}|{status_escolhido}|{filtrar_periodo}|{dt_ini}|{dt_fim}"
     pagina_atual = obter_pagina_atual("ven_pag_lista", assinatura)
@@ -1013,6 +1047,7 @@ def render() -> None:
         estado_vazio(
             "Nenhuma venda ou orçamento encontrado para este filtro",
             "Clique em 'Nova venda / orçamento' para registrar um atendimento de balcão.",
+            icone="point_of_sale",
         )
         return
 
@@ -1060,11 +1095,12 @@ def render() -> None:
         )
 
         if v_sel.status == StatusVenda.ORCAMENTO.value and pode_operar:
-            b1, b2, b3, b4, _esp = st.columns([2.2, 1.8, 1.6, 1.8, 2.6])
+            b1, b2, b3, b4, _esp = st.columns([2.3, 1.9, 1.6, 2.0, 2.2])
             with b1:
                 if st.button(
                     "Concluir / Faturar",
                     type="primary",
+                    icon=":material/check_circle:",
                     use_container_width=True,
                     key="ctx_ven_concluir",
                 ):
@@ -1073,6 +1109,7 @@ def render() -> None:
                 if st.button(
                     "Editar orçamento",
                     type="secondary",
+                    icon=":material/edit:",
                     use_container_width=True,
                     key="ctx_ven_editar",
                 ):
@@ -1086,6 +1123,7 @@ def render() -> None:
                 if st.button(
                     "Detalhar",
                     type="secondary",
+                    icon=":material/receipt_long:",
                     use_container_width=True,
                     key="ctx_ven_det_orc",
                 ):
@@ -1094,6 +1132,7 @@ def render() -> None:
                 if st.button(
                     "Cancelar orçamento",
                     type="secondary",
+                    icon=":material/undo:",
                     use_container_width=True,
                     key="ctx_ven_cancelar",
                 ):
@@ -1104,7 +1143,7 @@ def render() -> None:
                 det_pdf = ven_svc.detalhar_venda(session, usuario_efetivo, v_sel.id)
             pdf_bytes_sel = gerar_pdf_comprovante_venda(det_pdf)
 
-            b1, b2, b3, _esp = st.columns([2.2, 2.3, 2.0, 3.5])
+            b1, b2, b3, _esp = st.columns([2.4, 2.5, 2.0, 3.1])
             with b1:
                 st.download_button(
                     label="Baixar comprovante PDF",
@@ -1112,6 +1151,7 @@ def render() -> None:
                     file_name=f"{v_sel.codigo}.pdf",
                     mime="application/pdf",
                     type="primary",
+                    icon=":material/picture_as_pdf:",
                     use_container_width=True,
                     key=f"ctx_ven_pdf_{v_sel.id}",
                 )
@@ -1119,6 +1159,7 @@ def render() -> None:
                 if st.button(
                     "Detalhar venda e parcelas",
                     type="secondary",
+                    icon=":material/receipt_long:",
                     use_container_width=True,
                     key="ctx_ven_det_conc",
                 ):
@@ -1128,16 +1169,18 @@ def render() -> None:
                     if st.button(
                         "Estornar venda",
                         type="secondary",
+                        icon=":material/undo:",
                         use_container_width=True,
                         key="ctx_ven_estornar",
                     ):
                         modal_cancelar_estornar_venda(usuario_efetivo, v_sel)
         else:
-            b1, _esp = st.columns([2.4, 7.6])
+            b1, _esp = st.columns([2.5, 7.5])
             with b1:
                 if st.button(
                     "Detalhar histórico",
                     type="secondary",
+                    icon=":material/receipt_long:",
                     use_container_width=True,
                     key="ctx_ven_det_canc",
                 ):

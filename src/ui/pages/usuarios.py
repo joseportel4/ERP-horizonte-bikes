@@ -32,6 +32,7 @@ def render() -> None:
     cabecalho_pagina(
         "Usuários e Perfis de Acesso",
         "Pré-cadastro de colaboradores por conta Google e controle de alçadas (exclusivo ADMIN).",
+        icone="admin_panel_settings",
     )
 
     try:
@@ -43,9 +44,11 @@ def render() -> None:
     SessionLocal = get_session_factory()
     svc = UsuarioService()
 
-    rotulo_secao("Pré-cadastrar colaborador")
-    with st.form("form_novo_usuario", clear_on_submit=True, border=False):
-        c_nome, c_email, c_perfil, c_btn = st.columns([3, 3, 2, 2])
+    rotulo_secao("Pré-cadastrar colaborador", icone="person_add")
+    with st.form("form_novo_usuario", clear_on_submit=True, border=True):
+        c_nome, c_email, c_perfil, c_btn = st.columns(
+            [3, 3, 2, 2], vertical_alignment="bottom"
+        )
         with c_nome:
             nome = st.text_input("Nome completo", placeholder="Ex.: Carlos Mecânico")
         with c_email:
@@ -57,10 +60,11 @@ def render() -> None:
                 index=OPCOES_PERFIL.index(PerfilUsuario.ATENDENTE.value),
             )
         with c_btn:
-            st.write("")
-            st.write("")
             submeteu = st.form_submit_button(
-                "Registrar conta", type="primary", use_container_width=True
+                "Registrar conta",
+                type="primary",
+                icon=":material/person_add:",
+                use_container_width=True,
             )
 
         if submeteu:
@@ -81,19 +85,20 @@ def render() -> None:
             except (ErroDominio, ValueError) as exc:
                 st.error(str(exc))
 
-    rotulo_secao("Contas registradas")
-    f_busca, f_ativos = st.columns([4.5, 1.5])
-    with f_busca:
-        busca = st.text_input(
-            "Buscar usuário",
-            placeholder="Filtrar por nome, e-mail ou perfil...",
-            key="busca_usuarios",
-            label_visibility="collapsed",
-        )
-    with f_ativos:
-        apenas_ativos = st.checkbox(
-            "Apenas ativos", value=False, key="apenas_ativos_usuarios"
-        )
+    rotulo_secao("Contas registradas", icone="group")
+    with st.container(border=True):
+        f_busca, f_ativos = st.columns([4.5, 1.5], vertical_alignment="center")
+        with f_busca:
+            busca = st.text_input(
+                "Buscar usuário",
+                placeholder="Filtrar por nome, e-mail ou perfil...",
+                key="busca_usuarios",
+                label_visibility="collapsed",
+            )
+        with f_ativos:
+            apenas_ativos = st.checkbox(
+                "Apenas ativos", value=False, key="apenas_ativos_usuarios"
+            )
 
     chave_pag = "pag_usuarios"
     pagina = obter_pagina_atual(chave_pag, f"{busca}|{apenas_ativos}")
@@ -112,6 +117,7 @@ def render() -> None:
         estado_vazio(
             "Nenhum usuário encontrado",
             "Ajuste o filtro de busca ou realize um novo pré-cadastro acima.",
+            icone="person_search",
         )
         return
 
@@ -145,15 +151,21 @@ def render() -> None:
 
     if idx_sel is not None:
         alvo = res.itens[idx_sel]
-        rotulo_secao("Ações na conta selecionada")
-        col_info, col_perf, col_acao1, col_acao2 = st.columns([4, 2, 2, 2])
+        rotulo_secao("Ações na conta selecionada", icone="manage_accounts")
+        status_txt = "Ativo" if alvo.ativo else "Inativo"
+        st.markdown(
+            f'<div class="hb-context-bar">'
+            f"Conta selecionada: <b>{alvo.nome}</b> · "
+            f'<span class="hb-mono">{alvo.email}</span> · '
+            f'Perfil atual: <span class="hb-mono"><b>{alvo.perfil}</b></span> · '
+            f"Status: <b>{status_txt}</b>"
+            f"</div>",
+            unsafe_allow_html=True,
+        )
 
-        with col_info:
-            st.caption("CONTA SELECIONADA")
-            st.markdown(
-                f"**{alvo.nome}** · <span class='hb-mono'>{alvo.email}</span>",
-                unsafe_allow_html=True,
-            )
+        col_perf, col_acao1, col_acao2, _esp = st.columns(
+            [2.4, 2.2, 2.2, 3.2], vertical_alignment="bottom"
+        )
 
         with col_perf:
             novo_perfil_str = st.selectbox(
@@ -164,22 +176,23 @@ def render() -> None:
             )
 
         with col_acao1:
-            st.write("")
-            st.write("")
             salvar_perfil = st.button(
                 "Atualizar perfil",
                 type="primary",
+                icon=":material/manage_accounts:",
                 use_container_width=True,
                 disabled=(novo_perfil_str == alvo.perfil),
             )
 
         with col_acao2:
-            st.write("")
-            st.write("")
             rotulo_status = "Inativar conta" if alvo.ativo else "Reativar conta"
+            icone_status = (
+                ":material/person_off:" if alvo.ativo else ":material/how_to_reg:"
+            )
             alternar_status = st.button(
                 rotulo_status,
                 type="secondary",
+                icon=icone_status,
                 use_container_width=True,
             )
 

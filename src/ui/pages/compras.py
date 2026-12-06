@@ -116,8 +116,8 @@ def _render_bloco_condicao_pagamento(
     valor_total: Decimal,
     prefixo_key: str,
 ) -> tuple[CondicaoPagamentoDTO, Optional[str]]:
-    rotulo_secao("Condição de Pagamento (Contas a Pagar)")
-    p1, p2, p3, p4 = st.columns([2.2, 1.1, 1.4, 1.3])
+    rotulo_secao("Condição de Pagamento (Contas a Pagar)", icone="payments")
+    p1, p2, p3, p4 = st.columns([2.2, 1.1, 1.4, 1.3], vertical_alignment="bottom")
     with p1:
         rot_forma = st.selectbox(
             "Forma de pagamento prevista",
@@ -271,7 +271,7 @@ def modal_pedido_compra(
     )
 
     # 2. Construtor de Itens do Pedido (LIMIT 20)
-    rotulo_secao("Adicionar Itens ao Pedido")
+    rotulo_secao("Adicionar Itens ao Pedido", icone="add_shopping_cart")
     termo_prod = st.text_input(
         "Buscar produto ou insumo ativo (SKU ou nome)",
         placeholder="Digite o SKU ou parte do nome para localizar o item...",
@@ -299,7 +299,7 @@ def modal_pedido_compra(
             else 10.0
         )
 
-        ic1, ic2, ic3 = st.columns([1.1, 1.3, 1.6])
+        ic1, ic2, ic3 = st.columns([1.1, 1.3, 1.6], vertical_alignment="bottom")
         with ic1:
             qtd_add = int(
                 st.number_input(
@@ -320,10 +320,10 @@ def modal_pedido_compra(
                 key=f"cmp_modal_custo_add_{prod_sel.sku}",
             )
         with ic3:
-            st.write("")
             if st.button(
                 "Incluir item na lista",
                 type="secondary",
+                icon=":material/add_circle:",
                 use_container_width=True,
                 key="cmp_btn_add_item",
             ):
@@ -360,7 +360,7 @@ def modal_pedido_compra(
     )
     valor_total_carrinho = Decimal("0.00")
 
-    rotulo_secao("Itens do Pedido")
+    rotulo_secao("Itens do Pedido", icone="inventory_2")
     if not carrinho_atual:
         st.caption("Nenhum item incluído ainda. Adicione ao menos 1 produto ou insumo acima.")
     else:
@@ -381,7 +381,7 @@ def modal_pedido_compra(
             )
         st.dataframe(pd.DataFrame(linhas_car), width="stretch", hide_index=True)
 
-        rc1, rc2, rc3 = st.columns([2.4, 1.4, 2.2])
+        rc1, rc2, rc3 = st.columns([2.3, 1.5, 2.2], vertical_alignment="center")
         with rc1:
             opcoes_rem = {
                 f"Remover #{i + 1}: {it['sku']}": i
@@ -397,6 +397,7 @@ def modal_pedido_compra(
             if st.button(
                 "Remover item",
                 type="secondary",
+                icon=":material/delete:",
                 use_container_width=True,
                 key="cmp_btn_rem_item",
             ):
@@ -406,8 +407,8 @@ def modal_pedido_compra(
                 st.rerun()
         with rc3:
             st.markdown(
-                f"<div style='text-align:right; padding-top:0.35rem;'>"
-                f"Total do pedido: <span class='hb-mono'><b>{formatar_moeda_brl(valor_total_carrinho)}</b></span>"
+                f'<div class="hb-context-bar" style="margin:0;">'
+                f'Total do pedido: <span class="hb-mono"><b>{formatar_moeda_brl(valor_total_carrinho)}</b></span>'
                 f"</div>",
                 unsafe_allow_html=True,
             )
@@ -438,8 +439,18 @@ def modal_pedido_compra(
             else "Registrar pedido em aberto"
         )
     )
+    icone_botao_salvar = (
+        ":material/save:"
+        if edicao
+        else (":material/task_alt:" if ja_receber else ":material/check_circle:")
+    )
 
-    if st.button(rotulo_botao_salvar, type="primary", use_container_width=True):
+    if st.button(
+        rotulo_botao_salvar,
+        type="primary",
+        icon=icone_botao_salvar,
+        use_container_width=True,
+    ):
         try:
             itens_dto = [
                 ItemCompraWriteDTO(
@@ -487,9 +498,11 @@ def modal_receber_compra(ator: Usuario, compra_id: uuid.UUID) -> None:
         detalhe = cmp_svc.detalhar_compra(session, ator, compra_id)
 
     st.markdown(
-        f"Pedido <span class='hb-mono'><b>{detalhe.codigo}</b></span> · "
-        f"**{detalhe.fornecedor_nome}** · Total: "
-        f"<span class='hb-mono'><b>{formatar_moeda_brl(detalhe.valor_total)}</b></span>",
+        f'<div class="hb-context-bar">'
+        f'Pedido <span class="hb-mono"><b>{detalhe.codigo}</b></span> · '
+        f"<b>{detalhe.fornecedor_nome}</b> · Total: "
+        f'<span class="hb-mono"><b>{formatar_moeda_brl(detalhe.valor_total)}</b></span>'
+        f"</div>",
         unsafe_allow_html=True,
     )
 
@@ -500,7 +513,7 @@ def modal_receber_compra(ator: Usuario, compra_id: uuid.UUID) -> None:
         key=f"rec_nf_{detalhe.id}",
     )
 
-    rotulo_secao("Impacto no Estoque e Custo Médio Ponderado")
+    rotulo_secao("Impacto no Estoque e Custo Médio Ponderado", icone="warehouse")
     linhas_impacto = []
     for it in detalhe.itens:
         custo_ant = it.custo_medio_atual_produto
@@ -530,6 +543,7 @@ def modal_receber_compra(ator: Usuario, compra_id: uuid.UUID) -> None:
     if st.button(
         "Confirmar entrada física e gerar Contas a Pagar",
         type="primary",
+        icon=":material/task_alt:",
         use_container_width=True,
     ):
         try:
@@ -553,12 +567,14 @@ def modal_detalhe_compra(ator: Usuario, compra_id: uuid.UUID) -> None:
         d = cmp_svc.detalhar_compra(session, ator, compra_id)
 
     st.markdown(
-        f"<span class='hb-mono'><b>{d.codigo}</b></span> · "
-        f"Status: **{ROTULOS_STATUS_COMPRA.get(d.status, d.status)}** · "
-        f"Total: <span class='hb-mono'><b>{formatar_moeda_brl(d.valor_total)}</b></span>  \n"
-        f"Fornecedor: **{d.fornecedor_nome}** (<span class='hb-mono'>{d.fornecedor_documento}</span>) · "
-        f"Emissão: <span class='hb-mono'>{_formatar_data_br(d.data_emissao)}</span> · "
-        f"NF: <span class='hb-mono'>{d.numero_nota or 'Não informada'}</span>",
+        f'<div class="hb-context-bar">'
+        f'<span class="hb-mono"><b>{d.codigo}</b></span> · '
+        f"Status: <b>{ROTULOS_STATUS_COMPRA.get(d.status, d.status)}</b> · "
+        f'Total: <span class="hb-mono"><b>{formatar_moeda_brl(d.valor_total)}</b></span><br/>'
+        f'Fornecedor: <b>{d.fornecedor_nome}</b> (<span class="hb-mono">{d.fornecedor_documento}</span>) · '
+        f'Emissão: <span class="hb-mono">{_formatar_data_br(d.data_emissao)}</span> · '
+        f'NF: <span class="hb-mono">{d.numero_nota or "Não informada"}</span>'
+        f"</div>",
         unsafe_allow_html=True,
     )
     if d.recebida_em:
@@ -572,7 +588,7 @@ def modal_detalhe_compra(ator: Usuario, compra_id: uuid.UUID) -> None:
     if d.observacoes:
         st.caption(f"Observações: {d.observacoes}")
 
-    rotulo_secao("Itens da Compra")
+    rotulo_secao("Itens da Compra", icone="inventory_2")
     df_itens = pd.DataFrame(
         [
             {
@@ -590,7 +606,7 @@ def modal_detalhe_compra(ator: Usuario, compra_id: uuid.UUID) -> None:
     )
     st.dataframe(df_itens, width="stretch", hide_index=True)
 
-    rotulo_secao("Títulos Vinculados no Financeiro")
+    rotulo_secao("Títulos Vinculados no Financeiro", icone="account_balance_wallet")
     if not d.parcelas:
         st.caption(
             "Nenhum título financeiro gerado (a compra ainda não foi recebida ou foi cancelada antes da entrada)."
@@ -620,8 +636,10 @@ def modal_detalhe_compra(ator: Usuario, compra_id: uuid.UUID) -> None:
 def modal_cancelar_estornar_compra(ator: Usuario, compra: CompraVisaoDTO) -> None:
     eh_estorno = compra.status == StatusCompra.RECEBIDA.value
     st.markdown(
-        f"Operação sobre <span class='hb-mono'><b>{compra.codigo}</b></span> · "
-        f"**{compra.fornecedor_nome}** (<span class='hb-mono'>{formatar_moeda_brl(compra.valor_total)}</span>)",
+        f'<div class="hb-context-bar">'
+        f'Operação sobre <span class="hb-mono"><b>{compra.codigo}</b></span> · '
+        f'<b>{compra.fornecedor_nome}</b> (<span class="hb-mono">{formatar_moeda_brl(compra.valor_total)}</span>)'
+        f"</div>",
         unsafe_allow_html=True,
     )
     if eh_estorno:
@@ -642,8 +660,17 @@ def modal_cancelar_estornar_compra(ator: Usuario, compra: CompraVisaoDTO) -> Non
         key=f"motivo_canc_{compra.id}",
     )
 
-    rotulo_acao = "Confirmar estorno integrado" if eh_estorno else "Confirmar cancelamento do pedido"
-    if st.button(rotulo_acao, type="primary", use_container_width=True):
+    rotulo_acao = (
+        "Confirmar estorno integrado"
+        if eh_estorno
+        else "Confirmar cancelamento do pedido"
+    )
+    if st.button(
+        rotulo_acao,
+        type="primary",
+        icon=":material/undo:",
+        use_container_width=True,
+    ):
         try:
             dto = CancelamentoCompraDTO(motivo=motivo)
             SessionLocal = get_session_factory()
@@ -667,96 +694,114 @@ def render() -> None:
         st.error("Acesso não autorizado a este módulo.")
         return
 
-    cabecalho_pagina(
-        "Compras e Recebimento",
-        "Pedidos de reposição a fornecedores, entrada física com custo médio ponderado e Contas a Pagar.",
-    )
-
     SessionLocal = get_session_factory()
     cmp_svc = CompraService()
     pode_operar = tem_permissao(usuario_efetivo, AcaoPermissao.OPERAR_COMPRAS)
     pode_estornar = tem_permissao(usuario_efetivo, AcaoPermissao.ESTORNAR_OPERACAO)
+
+    if pode_operar:
+        col_hdr, col_novo = st.columns([7.3, 2.7], vertical_alignment="center")
+        with col_hdr:
+            cabecalho_pagina(
+                "Compras e Recebimento",
+                "Pedidos de reposição a fornecedores, entrada física com custo médio ponderado e Contas a Pagar.",
+                icone="local_shipping",
+            )
+        with col_novo:
+            if st.button(
+                "Novo pedido de compra",
+                type="primary",
+                icon=":material/add_shopping_cart:",
+                use_container_width=True,
+            ):
+                _limpar_carrinho_modal()
+                modal_pedido_compra(usuario_efetivo)
+    else:
+        cabecalho_pagina(
+            "Compras e Recebimento",
+            "Pedidos de reposição a fornecedores, entrada física com custo médio ponderado e Contas a Pagar.",
+            icone="local_shipping",
+        )
 
     with SessionLocal() as session:
         resumo = cmp_svc.obter_resumo(session, usuario_efetivo)
 
     faixa_indicadores(
         [
-            ("Pedidos em Aberto", str(resumo.pedidos_abertos), "Aguardando chegada"),
+            (
+                "Pedidos em Aberto",
+                str(resumo.pedidos_abertos),
+                "Aguardando chegada",
+                "pending_actions",
+            ),
             (
                 "Recebidas no Mês",
                 str(resumo.recebidas_mes_atual),
                 "Entradas confirmadas",
+                "inventory",
             ),
             (
                 "Volume Recebido (Mês)",
                 formatar_moeda_brl(resumo.valor_recebido_mes_atual),
                 "Integrado ao estoque",
+                "payments",
             ),
             (
                 "Estoque Crítico",
                 str(resumo.itens_estoque_critico),
                 "Menos itens que o estoque mínimo",
+                "warning",
             ),
         ]
     )
 
-    if pode_operar:
-        _esp, col_novo = st.columns([7.4, 2.6])
-        with col_novo:
-            if st.button(
-                "Novo pedido de compra",
-                type="primary",
-                use_container_width=True,
-            ):
-                _limpar_carrinho_modal()
-                modal_pedido_compra(usuario_efetivo)
-
-    f1, f2, f3 = st.columns([3.2, 2.0, 1.8])
-    with f1:
-        busca = st.text_input(
-            "Buscar compra",
-            placeholder="Código CP-..., Nº da NF, fornecedor ou CNPJ...",
-            key="cmp_filtro_busca",
-        )
-    with f2:
-        mapa_status: dict[str, Optional[str]] = {
-            "Todos os status": None,
-            "Abertas (Aguardando)": StatusCompra.ABERTA.value,
-            "Recebidas": StatusCompra.RECEBIDA.value,
-            "Canceladas / Estornadas": StatusCompra.CANCELADA.value,
-        }
-        rot_status = st.selectbox(
-            "Status",
-            options=list(mapa_status.keys()),
-            key="cmp_filtro_status",
-        )
-        status_escolhido = mapa_status[rot_status]
-    with f3:
-        filtrar_periodo = st.checkbox(
-            "Filtrar por emissão",
-            value=False,
-            key="cmp_chk_periodo",
-        )
-
     dt_ini: Optional[date] = None
     dt_fim: Optional[date] = None
-    if filtrar_periodo:
-        d1, d2, _ = st.columns([1.8, 1.8, 4.4])
-        with d1:
-            dt_ini = st.date_input(
-                "Emissão inicial",
-                value=date.today() - timedelta(days=30),
-                format="DD/MM/YYYY",
-                key="cmp_dt_ini",
+
+    with st.container(border=True):
+        f1, f2, f3 = st.columns([3.2, 2.0, 1.8], vertical_alignment="bottom")
+        with f1:
+            busca = st.text_input(
+                "Buscar compra",
+                placeholder="Código CP-..., Nº da NF, fornecedor ou CNPJ...",
+                key="cmp_filtro_busca",
             )
-        with d2:
-            dt_fim = st.date_input(
-                "Emissão final",
-                value=date.today(),
-                format="DD/MM/YYYY",
-                key="cmp_dt_fim",
+        with f2:
+            mapa_status: dict[str, Optional[str]] = {
+                "Todos os status": None,
+                "Abertas (Aguardando)": StatusCompra.ABERTA.value,
+                "Recebidas": StatusCompra.RECEBIDA.value,
+                "Canceladas / Estornadas": StatusCompra.CANCELADA.value,
+            }
+            rot_status = st.selectbox(
+                "Status",
+                options=list(mapa_status.keys()),
+                key="cmp_filtro_status",
             )
+            status_escolhido = mapa_status[rot_status]
+        with f3:
+            filtrar_periodo = st.checkbox(
+                "Filtrar por emissão",
+                value=False,
+                key="cmp_chk_periodo",
+            )
+
+        if filtrar_periodo:
+            d1, d2, _ = st.columns([1.8, 1.8, 4.4], vertical_alignment="bottom")
+            with d1:
+                dt_ini = st.date_input(
+                    "Emissão inicial",
+                    value=date.today() - timedelta(days=30),
+                    format="DD/MM/YYYY",
+                    key="cmp_dt_ini",
+                )
+            with d2:
+                dt_fim = st.date_input(
+                    "Emissão final",
+                    value=date.today(),
+                    format="DD/MM/YYYY",
+                    key="cmp_dt_fim",
+                )
 
     assinatura = f"{busca}|{status_escolhido}|{filtrar_periodo}|{dt_ini}|{dt_fim}"
     pagina_atual = obter_pagina_atual("cmp_pag_lista", assinatura)
@@ -781,6 +826,7 @@ def render() -> None:
         estado_vazio(
             "Nenhuma compra registrada para este filtro",
             "Clique em 'Novo pedido de compra' para registrar uma reposição junto a um fornecedor ativo.",
+            icone="local_shipping",
         )
         return
 
@@ -819,11 +865,12 @@ def render() -> None:
         )
 
         if c_sel.status == StatusCompra.ABERTA.value and pode_operar:
-            b1, b2, b3, b4, _esp = st.columns([2.2, 1.7, 1.7, 1.8, 2.6])
+            b1, b2, b3, b4, _esp = st.columns([2.4, 1.8, 1.6, 2.0, 2.2])
             with b1:
                 if st.button(
                     "Confirmar recebimento",
-                    type="secondary",
+                    type="primary",
+                    icon=":material/task_alt:",
                     use_container_width=True,
                     key="ctx_cmp_receber",
                 ):
@@ -832,6 +879,7 @@ def render() -> None:
                 if st.button(
                     "Editar pedido",
                     type="secondary",
+                    icon=":material/edit:",
                     use_container_width=True,
                     key="ctx_cmp_editar",
                 ):
@@ -845,6 +893,7 @@ def render() -> None:
                 if st.button(
                     "Detalhar",
                     type="secondary",
+                    icon=":material/visibility:",
                     use_container_width=True,
                     key="ctx_cmp_det_aberta",
                 ):
@@ -853,16 +902,18 @@ def render() -> None:
                 if st.button(
                     "Cancelar pedido",
                     type="secondary",
+                    icon=":material/undo:",
                     use_container_width=True,
                     key="ctx_cmp_cancelar",
                 ):
                     modal_cancelar_estornar_compra(usuario_efetivo, c_sel)
         elif c_sel.status == StatusCompra.RECEBIDA.value:
-            b1, b2, _esp = st.columns([2.4, 2.2, 5.4])
+            b1, b2, _esp = st.columns([2.6, 2.2, 5.2])
             with b1:
                 if st.button(
                     "Detalhar compra e parcelas",
                     type="secondary",
+                    icon=":material/visibility:",
                     use_container_width=True,
                     key="ctx_cmp_det_rec",
                 ):
@@ -872,16 +923,18 @@ def render() -> None:
                     if st.button(
                         "Estornar compra",
                         type="secondary",
+                        icon=":material/undo:",
                         use_container_width=True,
                         key="ctx_cmp_estornar",
                     ):
                         modal_cancelar_estornar_compra(usuario_efetivo, c_sel)
         else:
-            b1, _esp = st.columns([2.4, 7.6])
+            b1, _esp = st.columns([2.5, 7.5])
             with b1:
                 if st.button(
                     "Detalhar histórico",
                     type="secondary",
+                    icon=":material/visibility:",
                     use_container_width=True,
                     key="ctx_cmp_det_canc",
                 ):

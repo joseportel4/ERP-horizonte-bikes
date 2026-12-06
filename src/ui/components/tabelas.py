@@ -46,7 +46,7 @@ def render_tabela_selecionavel(
     selecao = getattr(evento, "selection", None)
     linhas = getattr(selecao, "rows", []) if selecao is not None else []
     if not linhas:
-        st.caption(instrucao)
+        st.caption(f":material/touch_app: {instrucao}")
         return None
 
     idx = int(linhas[0])
@@ -73,10 +73,12 @@ def render_controles_paginacao(
         st.session_state[chave_estado] = total_paginas
         st.rerun()
 
-    col_info, col_ant, col_prox = st.columns([6, 1.3, 1.3])
+    col_info, col_ant, col_prox = st.columns(
+        [5.8, 1.45, 1.45], vertical_alignment="center"
+    )
     with col_info:
         st.markdown(
-            f'<span class="hb-mono" style="font-size:0.78rem; color:#5C5A55;">'
+            f'<span class="hb-mono" style="font-size:0.79rem; color:rgba(244, 237, 224, 0.82);">'
             f"Exibindo {inicio}–{fim} de {total_registros} registros · "
             f"Página {pagina_atual} de {total_paginas}"
             f"</span>",
@@ -86,6 +88,7 @@ def render_controles_paginacao(
         if st.button(
             "Anterior",
             type="secondary",
+            icon=":material/chevron_left:",
             use_container_width=True,
             disabled=(pagina_atual <= 1),
             key=f"{chave_estado}_btn_ant",
@@ -96,6 +99,7 @@ def render_controles_paginacao(
         if st.button(
             "Próxima",
             type="secondary",
+            icon=":material/chevron_right:",
             use_container_width=True,
             disabled=(pagina_atual >= total_paginas),
             key=f"{chave_estado}_btn_prox",
