@@ -849,7 +849,7 @@ def render() -> None:
     idx_sel = render_tabela_selecionavel(
         df_compras,
         key=f"tbl_compras_{pag.pagina}",
-        instrucao="Clique em uma compra da tabela para detalhar itens, confirmar recebimento ou estornar.",
+        instrucao="Selecione uma compra da tabela para detalhar itens, confirmar recebimento ou estornar.",
     )
 
     if idx_sel is not None:

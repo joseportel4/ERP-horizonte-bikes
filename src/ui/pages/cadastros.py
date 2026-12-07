@@ -287,7 +287,7 @@ def modal_categorias(ator: Usuario, categorias: list[CategoriaProduto]) -> None:
         idx_cat = render_tabela_selecionavel(
             df_cat,
             key="tbl_modal_categorias",
-            instrucao="Clique em uma categoria da lista para ativar ou inativar.",
+            instrucao="Selecione uma categoria da lista para ativar ou inativar.",
         )
         if idx_cat is not None:
             alvo = categorias[idx_cat]
@@ -688,7 +688,7 @@ def render_aba_clientes_bikes(ator: Usuario) -> None:
     idx_cli = render_tabela_selecionavel(
         df_cli,
         key=f"tbl_clientes_p{res.pagina}",
-        instrucao="Clique em um cliente da tabela para ver suas bicicletas, editar ou alterar status.",
+        instrucao="Selecione um cliente da tabela para ver suas bicicletas, editar ou alterar status.",
     )
     render_controles_paginacao(
         chave_estado=chave_pag,
@@ -786,7 +786,7 @@ def render_aba_clientes_bikes(ator: Usuario) -> None:
     idx_bike = render_tabela_selecionavel(
         df_bikes,
         key=f"tbl_bikes_{cliente_foco.id}",
-        instrucao="Clique em uma bicicleta da lista acima para editar dados técnicos ou alterar status.",
+        instrucao="Selecione uma bicicleta da lista acima para editar dados técnicos ou alterar status.",
     )
     if idx_bike is not None:
         bike_foco = bikes[idx_bike]
@@ -948,7 +948,7 @@ def render_aba_produtos(ator: Usuario) -> None:
         idx_prod = render_tabela_selecionavel(
             df_prod,
             key=f"tbl_produtos_p{res.pagina}",
-            instrucao="Clique em um item da tabela para editar ou alterar seu status.",
+            instrucao="Selecione um item da tabela para editar ou alterar seu status.",
         )
     else:
         st.dataframe(df_prod, width="stretch", hide_index=True)
@@ -1076,7 +1076,7 @@ def render_aba_servicos(ator: Usuario) -> None:
         idx_srv = render_tabela_selecionavel(
             df_srv,
             key=f"tbl_servicos_p{res.pagina}",
-            instrucao="Clique em um serviço da tabela para editar ou alterar seu status.",
+            instrucao="Selecione um serviço da tabela para editar ou alterar seu status.",
         )
     else:
         st.dataframe(df_srv, width="stretch", hide_index=True)
@@ -1198,7 +1198,7 @@ def render_aba_fornecedores(ator: Usuario) -> None:
     idx_forn = render_tabela_selecionavel(
         df_forn,
         key=f"tbl_fornecedores_p{res.pagina}",
-        instrucao="Clique em um fornecedor da tabela para editar ou alterar seu status.",
+        instrucao="Selecione um fornecedor da tabela para editar ou alterar seu status.",
     )
     render_controles_paginacao(
         chave_estado=chave_pag,

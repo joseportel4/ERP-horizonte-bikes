@@ -1079,7 +1079,7 @@ def render() -> None:
     idx_sel = render_tabela_selecionavel(
         df_vendas,
         key=f"tbl_vendas_{pag.pagina}",
-        instrucao="Clique em uma linha da tabela para detalhar, concluir orçamento, baixar PDF ou estornar.",
+        instrucao="Selecione uma linha da tabela para detalhar, concluir orçamento, baixar PDF ou estornar.",
     )
 
     if idx_sel is not None:

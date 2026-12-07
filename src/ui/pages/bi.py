@@ -8,7 +8,7 @@ cabecalho_pagina(
     icone="monitoring",
 )
 estado_vazio(
-    "Camada analítica prevista para a 2ª VA (Fase 8)",
-    "Os KPIs e visualizações consumirão exclusivamente os dados operacionais gerados na 1ª VA.",
+    "Camada analítica",
+    "O múdulo de Bussiness Intelligence estará disponível em breve.",
     icone="query_stats",
 )

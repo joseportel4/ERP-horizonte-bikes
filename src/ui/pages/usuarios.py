@@ -138,7 +138,7 @@ def render() -> None:
     idx_sel = render_tabela_selecionavel(
         pd.DataFrame(dados_tabela),
         key=f"tbl_usuarios_p{res.pagina}",
-        instrucao="Clique em uma conta na tabela para alterar seu perfil ou ativar/inativar.",
+        instrucao="Selecione uma conta na tabela para alterar seu perfil ou ativar/inativar.",
     )
     render_controles_paginacao(
         chave_estado=chave_pag,

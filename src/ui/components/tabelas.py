@@ -28,12 +28,14 @@ def render_tabela_selecionavel(
     df: pd.DataFrame,
     *,
     key: str,
-    instrucao: str = "Clique em uma linha da tabela para selecionar o registro e abrir as ações.",
+    instrucao: str = "Selecione uma linha da tabela para selecionar o registro e abrir as ações.",
 ) -> Optional[int]:
     """
-    Renderiza um st.dataframe interativo (single-row selection) ocupando 100% da largura.
+    Renderiza um st.dataframe interativo (single-row selection) ocupando 100% da largura,
+    com a instrução de seleção exibida acima da tabela.
     Retorna o índice (0-based) da linha selecionada no DataFrame atual ou None.
     """
+    st.caption(f":material/touch_app: {instrucao}")
     evento = st.dataframe(
         df,
         width="stretch",
@@ -46,7 +48,6 @@ def render_tabela_selecionavel(
     selecao = getattr(evento, "selection", None)
     linhas = getattr(selecao, "rows", []) if selecao is not None else []
     if not linhas:
-        st.caption(f":material/touch_app: {instrucao}")
         return None
 
     idx = int(linhas[0])

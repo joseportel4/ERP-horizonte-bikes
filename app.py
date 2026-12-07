@@ -11,7 +11,7 @@ from src.ui.session import (
     obter_usuario_efetivo,
     sincronizar_usuario_logado,
 )
-from src.ui.theme import aplicar_tema
+from src.ui.theme import aplicar_tema, render_marca_sidebar
 
 st.set_page_config(
     page_title="Horizonte Bikes",
@@ -223,18 +223,9 @@ def main() -> None:
         render_tela_login()
         return
 
-    with st.sidebar:
-        st.markdown(
-            '<div class="hb-brand-row">'
-            '<div class="hb-brand-badge"><span class="hb-icon">pedal_bike</span></div>'
-            "<div>"
-            '<p class="hb-brand-title">HORIZONTE BIKES</p>'
-            '<p class="hb-brand-sub">ERP &amp; Gestão de Oficina</p>'
-            "</div>"
-            "</div>",
-            unsafe_allow_html=True,
-        )
+    render_marca_sidebar()
 
+    with st.sidebar:
         if usuario_real.perfil == PerfilUsuario.ADMIN.value:
             opcoes_simulacao = [p.value for p in PerfilUsuario]
             atual = st.session_state.get(

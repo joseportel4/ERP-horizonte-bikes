@@ -1303,7 +1303,7 @@ def render() -> None:
     idx_sel = render_tabela_selecionavel(
         df_os,
         key=f"tbl_os_{pag.pagina}",
-        instrucao="Clique em uma Ordem de Serviço para operar a bancada, registrar entrega, consultar SLA ou emitir PDF.",
+        instrucao="Selecione uma Ordem de Serviço para operar a bancada, registrar entrega, consultar SLA ou emitir PDF.",
     )
 
     if idx_sel is not None:

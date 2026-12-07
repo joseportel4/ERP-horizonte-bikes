@@ -773,7 +773,7 @@ def _render_aba_titulos(
     idx_sel = render_tabela_selecionavel(
         df_titulos,
         key=f"tbl_{prefixo}_{pag.pagina}",
-        instrucao="Clique em um título da tabela para registrar baixa financeira, detalhar ou estornar lançamentos manuais.",
+        instrucao="Selecione um título da tabela para registrar baixa financeira, detalhar ou estornar lançamentos manuais.",
     )
 
     if idx_sel is not None:

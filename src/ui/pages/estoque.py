@@ -493,7 +493,7 @@ def render_aba_saldos(ator: Usuario) -> None:
     idx_sel = render_tabela_selecionavel(
         pd.DataFrame(linhas_df),
         key=f"tbl_est_saldos_{pag.pagina}",
-        instrucao="Clique em um item da tabela para abrir o extrato individual, ajustar saldo ou requisitar para bancada.",
+        instrucao="Selecione um item da tabela para abrir o extrato individual, ajustar saldo ou requisitar para bancada.",
     )
 
     if idx_sel is not None:
@@ -657,7 +657,7 @@ def render_aba_livro_razao(ator: Usuario) -> None:
     idx_mov = render_tabela_selecionavel(
         pd.DataFrame(linhas_mov),
         key=f"tbl_est_razao_{pag.pagina}",
-        instrucao="Clique em uma linha para inspecionar a descrição completa de auditoria.",
+        instrucao="Selecione uma linha para inspecionar a descrição completa de auditoria.",
     )
     if idx_mov is not None:
         m_sel: MovimentacaoEstoqueVisaoDTO = pag.itens[idx_mov]
