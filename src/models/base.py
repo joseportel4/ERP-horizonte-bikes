@@ -1,15 +1,55 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timezone
+from contextlib import contextmanager
+from contextvars import ContextVar
+from datetime import date, datetime, timezone
 from enum import StrEnum
+from typing import Iterator, Optional
 
 from sqlalchemy import DateTime, Uuid, func
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
+_RELOGIO_SIMULADO: ContextVar[Optional[datetime]] = ContextVar(
+    "_hb_relogio_simulado", default=None
+)
+
 
 def utc_now() -> datetime:
+    """
+    Retorna o timestamp UTC atual ou o instante configurado em `relogio_simulado`
+    (usado exclusivamente em cargas históricas controladas e testes temporais).
+    """
+    simulado = _RELOGIO_SIMULADO.get()
+    if simulado is not None:
+        return simulado
     return datetime.now(timezone.utc)
+
+
+def hoje_referencia() -> date:
+    """Retorna a data do relógio simulado (quando ativo) ou `date.today()`."""
+    simulado = _RELOGIO_SIMULADO.get()
+    if simulado is not None:
+        return simulado.date()
+    return date.today()
+
+
+@contextmanager
+def relogio_simulado(instante: datetime) -> Iterator[None]:
+    """
+    Context manager thread/coroutine-safe que fixa o retorno de `utc_now()` e
+    `hoje_referencia()` dentro do bloco, restaurando automaticamente o relógio real ao sair.
+    """
+    instante_utc = (
+        instante.replace(tzinfo=timezone.utc)
+        if instante.tzinfo is None
+        else instante.astimezone(timezone.utc)
+    )
+    token = _RELOGIO_SIMULADO.set(instante_utc)
+    try:
+        yield
+    finally:
+        _RELOGIO_SIMULADO.reset(token)
 
 
 class Base(DeclarativeBase):

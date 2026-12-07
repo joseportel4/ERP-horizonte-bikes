@@ -57,12 +57,12 @@ def obter_database_url() -> str:
     )
 
 
-@lru_cache(maxsize=2)
-def criar_engine_cacheado(database_url: str) -> Engine:
+def _construir_engine(database_url: str) -> Engine:
     """
-    Cria e reutiliza o Engine SQLAlchemy.
+    Constrói o Engine SQLAlchemy.
     Para PostgreSQL/Supabase Pooler (porta 6543 - Transaction Mode), desativa
-    prepared statements automáticos do psycopg3 (prepare_threshold=None).
+    prepared statements automáticos do psycopg3 (prepare_threshold=None) e
+    mantém pool enxuto para não esgotar conexões no Streamlit Community Cloud.
     """
     url_normalizada = normalizar_database_url(database_url)
 
@@ -70,13 +70,60 @@ def criar_engine_cacheado(database_url: str) -> Engine:
         return create_engine(
             url_normalizada,
             pool_pre_ping=True,
-            pool_size=5,
-            max_overflow=5,
+            pool_size=4,
+            max_overflow=4,
             pool_recycle=1800,
             connect_args={"prepare_threshold": None},
         )
 
     return create_engine(url_normalizada, future=True)
+
+
+@lru_cache(maxsize=2)
+def _criar_engine_lru(database_url: str) -> Engine:
+    return _construir_engine(database_url)
+
+
+_ST_CACHE_ENGINE_FN = None
+
+
+def _obter_engine_streamlit(database_url: str) -> Optional[Engine]:
+    """
+    Quando executando dentro do servidor Streamlit, gerencia o Engine via
+    `st.cache_resource` (conforme diretriz de arquitetura para evitar vazamento
+    de conexões entre reruns no Streamlit Community Cloud).
+    """
+    global _ST_CACHE_ENGINE_FN
+    try:
+        import streamlit as st
+        from streamlit.runtime.scriptrunner import get_script_run_ctx
+
+        if get_script_run_ctx() is None:
+            return None
+
+        if _ST_CACHE_ENGINE_FN is None:
+
+            @st.cache_resource(show_spinner=False)
+            def _cache_engine_st(url_cache: str) -> Engine:
+                return _construir_engine(url_cache)
+
+            _ST_CACHE_ENGINE_FN = _cache_engine_st
+
+        return _ST_CACHE_ENGINE_FN(database_url)
+    except Exception:
+        return None
+
+
+def criar_engine_cacheado(database_url: str) -> Engine:
+    """
+    Cria e reutiliza o Engine SQLAlchemy via `st.cache_resource` no runtime
+    Streamlit ou `lru_cache` em scripts CLI e suíte pytest.
+    """
+    url_normalizada = normalizar_database_url(database_url)
+    engine_st = _obter_engine_streamlit(url_normalizada)
+    if engine_st is not None:
+        return engine_st
+    return _criar_engine_lru(url_normalizada)
 
 
 def get_engine(database_url: Optional[str] = None) -> Engine:

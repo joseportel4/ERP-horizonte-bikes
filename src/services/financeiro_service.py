@@ -13,6 +13,7 @@ from src.models.base import (
     OrigemFinanceiro,
     StatusFinanceiro,
     TipoFinanceiro,
+    hoje_referencia,
 )
 from src.models.cadastros import Usuario
 from src.models.financeiro import CategoriaFinanceira, LancamentoFinanceiro
@@ -722,7 +723,7 @@ class FinanceiroService:
                     "Este lançamento manual já foi estornado ou é um registro compensatório de estorno."
                 )
 
-            hoje = data_estorno or date.today()
+            hoje = data_estorno or hoje_referencia()
             valor_efetivo = (lanc.valor_pago or lanc.valor_original).quantize(
                 Decimal("0.01")
             )
@@ -841,7 +842,7 @@ class FinanceiroService:
         - Caso haja parcelas já liquidadas (PAGO), preserva o histórico original intacto
           e gera um lançamento compensatório de recomposição de caixa (RECEITA, origem COMPRA, PAGO).
         """
-        hoje = data_estorno or date.today()
+        hoje = data_estorno or hoje_referencia()
         existentes = self.repo.listar_por_compra(
             session, compra_id, para_atualizacao=True
         )
@@ -1006,7 +1007,7 @@ class FinanceiroService:
           preserva o registro original intacto e gera lançamento compensatório de saída de caixa
           (DESPESA, origem VENDA, PAGO).
         """
-        hoje = data_estorno or date.today()
+        hoje = data_estorno or hoje_referencia()
         existentes = self.repo.listar_por_venda(
             session, venda_id, para_atualizacao=True
         )
@@ -1170,7 +1171,7 @@ class FinanceiroService:
         Cancela parcelas PENDENTE e gera lançamento compensatório DESPESA (origem OS, PAGO)
         para valores já recebidos, preservando integralmente o histórico original.
         """
-        hoje = data_estorno or date.today()
+        hoje = data_estorno or hoje_referencia()
         existentes = self.repo.listar_por_os(
             session, ordem_servico_id, para_atualizacao=True
         )
