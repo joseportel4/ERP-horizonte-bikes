@@ -90,7 +90,20 @@ Este guia orienta passo a passo a publicação do **ERP Horizonte Bikes** em pro
 
 ---
 
-## Passo 4 — Checklist Pós-Deploy (Validação Obrigatória)
+## Passo 4 — Manter o Supabase Ativo Automaticamente (Keep-Alive)
+
+O plano gratuito do Supabase pausa projetos após **7 dias sem atividade no banco**. Para evitar que o banco pause antes da avaliação do professor, o repositório já inclui o workflow [keepalive_supabase.yml](file:///home/joseportela/dev/ufape/ERP-horizonte-bikes/.github/workflows/keepalive_supabase.yml), que executa uma consulta somente leitura (`SELECT NOW(), COUNT(*) FROM usuarios`) a cada **3 dias**:
+
+1. No seu repositório no GitHub, acesse **Settings → Secrets and variables → Actions → New repository secret**.
+2. Preencha:
+   - **Name:** `SUPABASE_DATABASE_URL`
+   - **Secret:** a mesma URL do Transaction Pooler (porta `6543`, em uma única linha, com ou sem `+psycopg`).
+3. Clique em **Add secret**.
+4. Vá na aba **Actions → Keep-Alive Supabase (PostgreSQL) → Run workflow** para testar na hora e confirmar o ícone verde.
+
+---
+
+## Passo 5 — Checklist Pós-Deploy (Validação Obrigatória)
 
 - [ ] **Bloqueio de conta não autorizada (`RN-AUTH-01`):** testar acesso com uma conta Google não cadastrada em `usuarios` e confirmar a exibição da tela **"Acesso não autorizado"** com botão *"Sair e usar outra conta"*.
 - [ ] **Login do `ADMIN` e do Professor:** acessar com a conta Google vinculada, confirmar redirecionamento automático para **Visão Geral** e conferir na aba **Usuários e Perfis** que `ultimo_login_em` foi atualizado.
@@ -99,7 +112,7 @@ Este guia orienta passo a passo a publicação do **ERP Horizonte Bikes** em pro
 
 ---
 
-## Passo 5 — Roteiro de Apresentação Ao Vivo (5 Minutos — Seção 9.5)
+## Passo 6 — Roteiro de Apresentação Ao Vivo (5 Minutos — Seção 9.5)
 
 A carga histórica deixa operações prontas em todos os módulos para uma demonstração fluida de ponta a ponta:
 
